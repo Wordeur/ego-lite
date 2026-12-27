@@ -1,3 +1,5 @@
+import { validateProfileProxy } from "./profile-proxy.js";
+
 export type PublicApiOptionKind =
   | "boolean"
   | "clip"
@@ -7,6 +9,7 @@ export type PublicApiOptionKind =
   | "pageRetention"
   | "positiveInteger"
   | "positiveMilliseconds"
+  | "profileProxy"
   | "string"
   | "stringRecord"
   | "point";
@@ -80,13 +83,17 @@ export const PUBLIC_API_SCHEMA: readonly PublicApiEntry[] = [
   },
   {
     name: "createTaskSpace",
-    signature: "await createTaskSpace(name, { profileId? })",
+    signature: "await createTaskSpace(name, { profileId?, proxy? })",
     summary:
       "Create a new Agent-owned task space starting with managed Page p1; fails with EGO_TASK_SPACE_NAME_IN_USE if a space with that name already exists.",
     options: {
       profileId: option(
         "nonEmptyString",
         "Browser profile id returned by profiles().",
+      ),
+      proxy: option(
+        "profileProxy",
+        "Create a fresh persistent profile with { host, port, scheme?, username?, password? }. Use http (default), https or socks5. Direct fallback is disabled. Omit profileId.",
       ),
     },
   },
@@ -716,7 +723,8 @@ export function validatePublicApiOptions(name: string, value: unknown): void {
         ),
       );
     }
-    if (optionValue === undefined) continue;
+    if (optionValue === undefined && specification.kind !== "profileProxy")
+      continue;
     try {
       validateOptionValue(displayName(name), key, optionValue, specification);
     } catch (error) {
@@ -727,6 +735,16 @@ export function validatePublicApiOptions(name: string, value: unknown): void {
       }
       throw error;
     }
+  }
+  if (
+    name === "createTaskSpace" &&
+    "proxy" in value &&
+    "profileId" in value &&
+    value.profileId !== undefined
+  ) {
+    throw new TypeError(
+      "createTaskSpace cannot combine proxy and profileId. A proxy needs a new, dedicated profile.",
+    );
   }
 }
 
@@ -777,6 +795,8 @@ function validateOptionValue(
     case "positiveMilliseconds":
       valid = typeof value === "number" && Number.isFinite(value) && value > 0;
       break;
+    case "profileProxy":
+      return validateProfileProxy(value);
     case "string":
       valid = typeof value === "string";
       break;

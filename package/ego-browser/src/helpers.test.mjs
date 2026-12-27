@@ -1734,3 +1734,184 @@ test("useTaskSpace rejects user-owned and finished spaces without claiming them"
     },
   );
 });
+
+function proxyBrowser() {
+  const calls = [];
+  const taskSpaces = [];
+  const settings = new Map();
+  let selected;
+  let nextId = 401;
+  return {
+    calls,
+    taskSpaces,
+    settings,
+    listTaskSpaces: () => ({ taskSpaces }),
+    createProfile(name) {
+      const id = `Profile ${nextId++}`;
+      calls.push(["createProfile", name, id]);
+      return { id };
+    },
+    applyProfileProxy(id, config) {
+      calls.push(["apply", id]);
+      settings.set(id, config);
+    },
+    getProfileProxy(id) {
+      calls.push(["read", id]);
+      return { proxy: settings.get(id) };
+    },
+    deleteProfile(id) {
+      calls.push(["delete", id]);
+      settings.delete(id);
+    },
+    createTaskSpace(name, profileId) {
+      calls.push(["create", name, profileId]);
+      const space = { name, id: nextId++, profileId, ownership: "agent" };
+      taskSpaces.push(space);
+      return space;
+    },
+    useTaskSpace(id) {
+      selected = id;
+      return id;
+    },
+    listTabs() {
+      return {
+        tabs: [
+          { targetId: `tab-${selected}`, url: "about:blank", active: true },
+        ],
+      };
+    },
+  };
+}
+
+test("proxy spaces have independent persistent profiles before p1 and resume without reapplying", async () => {
+  const ego = proxyBrowser();
+  await withEgo(ego, async () => {
+    const first = { host: "127.0.0.1", port: 3128 };
+    const second = {
+      scheme: "socks5",
+      host: "localhost",
+      port: 1080,
+      username: "test",
+      password: "example",
+    };
+    const a = await createTaskSpace("north", { proxy: first });
+    const b = await createTaskSpace("south", { proxy: second });
+    const [north, south] = ego.taskSpaces;
+    assert.notEqual(north.profileId, south.profileId);
+    assert.deepEqual(ego.settings.get(north.profileId), {
+      ...first,
+      scheme: "http",
+      fallbackToDirect: false,
+    });
+    assert.deepEqual(ego.settings.get(south.profileId), {
+      ...second,
+      fallbackToDirect: false,
+    });
+    assert.equal((await a.pages())[0].label, "p1");
+    assert.equal((await b.pages())[0].label, "p1");
+    assert.equal((await useTaskSpace("north")).spaceId, a.spaceId);
+    await assert.rejects(createTaskSpace("north", { proxy: second }), {
+      error_code: "EGO_TASK_SPACE_NAME_IN_USE",
+    });
+    assert.deepEqual(
+      ego.calls,
+      [north, south].flatMap(({ name, profileId }) => [
+        ["createProfile", `Proxy · ${name}`, profileId],
+        ["apply", profileId],
+        ["read", profileId],
+        ["create", name, profileId],
+      ]),
+    );
+  });
+});
+
+test("proxy creation fails before profile allocation on an unsupported browser", async () => {
+  const ego = proxyBrowser();
+  delete ego.applyProfileProxy;
+  await withEgo(ego, async () => {
+    await assert.rejects(
+      createTaskSpace("older", { proxy: { host: "localhost", port: 80 } }),
+      /requires ego.applyProfileProxy/,
+    );
+    assert.deepEqual(ego.calls, []);
+  });
+});
+
+test("invalid or default profile ids never reach applyProfileProxy or deleteProfile", async () => {
+  const ego = proxyBrowser();
+  await withEgo(ego, async () => {
+    for (const id of [undefined, "", " ", "default", "Default"]) {
+      ego.createProfile = () => ({ id });
+      await assert.rejects(
+        createTaskSpace("test", { proxy: { host: "localhost", port: 80 } }),
+        /dedicated profile/,
+      );
+    }
+    assert.deepEqual(ego.calls, []);
+  });
+});
+
+test("failed proxy setup cannot silently create a direct space or leak credentials", async () => {
+  const proxy = {
+    scheme: "https",
+    host: "proxy.test",
+    port: 8443,
+    username: "user",
+    password: "sensitive",
+  };
+  for (const patch of [
+    {
+      applyProfileProxy: () => ({
+        error: "sensitive",
+        error_code: "EGO_OPERATION_FAILED",
+      }),
+    },
+    {
+      applyProfileProxy: async () => {
+        throw new Error("sensitive");
+      },
+    },
+    { getProfileProxy: () => ({ error: "sensitive" }) },
+    { getProfileProxy: () => ({ proxy: null }) },
+    {
+      getProfileProxy: () => ({ proxy: { ...proxy, fallbackToDirect: true } }),
+    },
+    {
+      getProfileProxy: () => ({
+        proxy: { ...proxy, host: "other.test", fallbackToDirect: false },
+      }),
+    },
+  ]) {
+    const ego = Object.assign(proxyBrowser(), patch);
+    await withEgo(ego, async () => {
+      await assert.rejects(createTaskSpace("test", { proxy }), (error) => {
+        assert.match(error.message, /proxy/);
+        assert.doesNotMatch(error.message, /sensitive/);
+        return true;
+      });
+      assert.deepEqual(ego.taskSpaces, []);
+      assert.deepEqual(ego.calls.at(-1), ["delete", "Profile 401"]);
+    });
+  }
+});
+
+test("native space creation failure rolls back only the new proxy profile and preserves the error", async () => {
+  const ego = proxyBrowser();
+  ego.createTaskSpace = () => ({
+    error: "race",
+    error_code: "EGO_TASK_SPACE_NAME_IN_USE",
+  });
+  ego.deleteProfile = (id) => {
+    ego.calls.push(["delete", id]);
+    throw new Error("busy");
+  };
+  await withEgo(ego, async () => {
+    await assert.rejects(
+      createTaskSpace("racing", {
+        proxy: { host: "proxy.test", port: 443, scheme: "https" },
+      }),
+      { error_code: "EGO_TASK_SPACE_NAME_IN_USE" },
+    );
+    assert.deepEqual(ego.calls.at(-1), ["delete", "Profile 401"]);
+  });
+});

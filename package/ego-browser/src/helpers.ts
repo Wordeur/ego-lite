@@ -6,6 +6,7 @@ import { setOverrides, state } from "./state.js";
 import { buildEgoError, invokeEgo, probeAgentControl } from "./ego-errors.js";
 import { help as helpRuntime, formatHelp } from "./help-runtime.js";
 import { validatePublicApiOptions } from "./public-api-schema.js";
+import { createWithProxyProfile, type ProfileProxy } from "./profile-proxy.js";
 import { createStaleEgoBrowserGuard } from "./skill-migration.js";
 import { bufferOutput } from "./output-sink.js";
 import { cdp, decodeUnserializableJsValue, js } from "./cdp-eval.js";
@@ -302,15 +303,16 @@ async function resolveTaskSpace(
  * Starts with managed Page `p1`. Fails with EGO_TASK_SPACE_NAME_IN_USE if a
  * space with the same name already exists.
  * @param {string} name Task space name.
- * @param {{profileId?:string}} [options] Creation options.
+ * @param {{profileId?:string,proxy?:ProfileProxy}} [options] Select a profile or create a fresh one with a proxy.
  * @returns {Promise<import('./page-model.js').TaskSpace>}
  */
 export async function createTaskSpace(
   name: string,
-  options: { profileId?: string } = {},
+  options: { profileId?: string; proxy?: ProfileProxy } = {},
 ) {
   assertTaskSpaceName("createTaskSpace", name);
   validatePublicApiOptions("createTaskSpace", options);
+  const { profileId, proxy } = options;
   const spaces = await listTaskSpaces();
   const existing = spaces.find((space) => space.name === name);
   if (existing) {
@@ -347,12 +349,16 @@ export async function createTaskSpace(
       "createTaskSpace",
     );
   }
-  return initializeResolvedTaskSpace(
-    await createTaskSpaceResolution(name, options.profileId, {
-      select: false,
-      op: "createTaskSpace",
-    }),
-  );
+  const create = async (profileId?: string) =>
+    initializeResolvedTaskSpace(
+      await createTaskSpaceResolution(name, profileId, {
+        select: false,
+        op: "createTaskSpace",
+      }),
+    );
+  return proxy === undefined
+    ? create(profileId)
+    : createWithProxyProfile(name, proxy, create);
 }
 
 /**

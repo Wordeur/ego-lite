@@ -34,6 +34,11 @@ ego (lite) is a browser where you and your AI agents work in parallel. Your agen
 
 Existing tools like browser-use and agent-browser are a bridge to the browser, not a browser of their own: they need a separate one to drive, your browser data rarely carries over intact, the connection is unstable, and you and the agent end up fighting over control of the browser. ego lite is one browser designed from the start for the two of you to share. No extra setup, and the agent can always reach your real logins and tabs through `ego-browser`.
 
+## One proxy per Space on macOS
+
+This fork adds `ego-proxy` to run multiple Spaces with different proxies in
+one dedicated instance. [Setup and examples in French](docs/proxy-spaces.md).
+
 ## Demo
 
 https://github.com/user-attachments/assets/ffe7954b-58ee-411e-b35d-ec30c58a08bc

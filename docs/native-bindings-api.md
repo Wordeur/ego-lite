@@ -221,6 +221,29 @@ To create a task space with a profile, pass `profile.id` to
 `ego.createTaskSpace(name, profileId)`. See the Task Spaces section for the
 complete call and error handling.
 
+### Profile proxies
+
+The macOS 0.6.6.28 native interface includes these operations. Check each
+binding before use because installed versions differ.
+
+```js
+const profile = await ego.createProfile("Proxy test")
+await ego.applyProfileProxy(profile.id, {
+  scheme: "http", host: "127.0.0.1", port: 8101, fallbackToDirect: false,
+})
+const { proxy, webrtc } = await ego.getProfileProxy(profile.id)
+```
+
+`applyProfileProxy(id, proxy)` accepts `http`, `https` and `socks5` and optional
+`username` and `password`. Its settings affect every Space in the profile.
+Passing `null` clears the proxy. Applying a proxy does not test reachability.
+The separate `ego.testProfileProxy({ scheme, host, port })` connectivity test
+contacts external services. The SDK reads the configuration back without
+running that test. Avoid logging proxy settings or credentials.
+
+`ego.deleteProfile(id)` deletes a profile created by `ego.createProfile()`
+and its data. It requires the profile to have no running tasks.
+
 ## Tabs
 
 ### `await ego.createTab(url)`

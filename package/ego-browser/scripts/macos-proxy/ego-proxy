@@ -1,0 +1,53 @@
+#!/bin/bash
+# Keep the signed app, the default browser service and its SDK untouched.
+set -eu
+umask 077
+root="$HOME/.local/share/ego-proxy"
+sdk="$root/sdk/index.js"
+service=wordeur-proxy
+data="$HOME/Library/Application Support/Wordeur/ego-proxy"
+
+fail() { echo "ego-proxy: $*" >&2; exit 1; }
+[[ $(uname -s) = Darwin ]] || fail "This launcher requires macOS."
+[[ -f "$sdk" ]] || fail "Install the ego-proxy SDK first."
+case "${1:-}" in
+  skill)
+    # All examples must keep the agent on the same named service.
+    sed 's/ego-browser nodejs/ego-proxy nodejs/g' "$root/sdk/ego-browser/SKILL.macos.md"
+    exit 0 ;;
+  start|check|nodejs) command=$1; shift ;;
+  *) fail "Usage: ego-proxy start | skill | check | nodejs [-e script]" ;;
+esac
+if [[ $# -ne 0 && ! ( $command = nodejs && $# -eq 2 && $1 = -e ) ]]; then
+  fail "Pass a script on stdin or with nodejs -e."
+fi
+
+app="/Applications/ego lite.app"
+if [[ ! -d "$app" ]]; then app="$HOME/Applications/ego lite.app"; fi
+browser="$app/Contents/MacOS/ego lite"
+cli="$app/Contents/Frameworks/ego Framework.framework/Versions/Current/Helpers/ego-browser"
+[[ -x "$browser" && -x "$cli" ]] || fail "Install the current ego lite app in Applications."
+
+# The app registers a Mach service. The CLI uses a different flag to select it.
+# Wait for that endpoint before connecting, including on the very first round.
+domain="gui/$(id -u)"
+ready() {
+  launchctl print "$domain" | awk -v endpoint="com.citrolabs.ego.lite.ego-browser.$service" \
+    '$NF == endpoint { found=1 } END { exit !found }'
+}
+if ! ready; then
+  mkdir -p "$data"
+  EGO_BROWSER_STATE_DIR="$root/state" nohup "$browser" --no-first-run \
+    "--user-data-dir=$data" "--startup-ego-browser-service=$service" \
+    </dev/null >/dev/null 2>&1 &
+  for ((i=0; i<100; i++)); do
+    sleep 0.2
+    if ready; then break; fi
+  done
+  ready || fail "The dedicated service did not start. Finish onboarding in its window or update ego lite, then retry."
+fi
+case "$command" in
+  start) echo "ego-proxy: $service ready" ;;
+  check) exec "$cli" "--ego-server-name=$service" nodejs --sdk-path "$sdk" < "$root/check.mjs" ;;
+  nodejs) exec "$cli" "--ego-server-name=$service" nodejs --sdk-path "$sdk" "$@" ;;
+esac

@@ -35,6 +35,28 @@ JS
 
 Use `-h` or `--help` to print the local CLI usage.
 
+## Spaces with different proxies
+
+On macOS, follow the [dedicated instance setup](../../docs/proxy-spaces.md)
+to run this fork alongside your usual ego lite instance.
+
+```js
+const a = await createTaskSpace("north", {
+  proxy: { host: "127.0.0.1", port: 8101 },
+});
+const b = await createTaskSpace("south", {
+  proxy: { scheme: "socks5", host: "127.0.0.1", port: 8102 },
+});
+```
+
+Proxy settings belong to a browser profile. Each call with `proxy` creates a
+fresh profile, applies the proxy with direct fallback disabled, confirms the
+settings and creates the Space in that profile. Setup failure aborts creation
+and attempts to remove the new profile. Existing profiles are never reconfigured.
+The profile persists after `finish()`. Continue a live task with
+`useTaskSpace(name)`. For a new task in a saved profile, pass its `profileId`
+alone after confirming the profile still has the desired proxy.
+
 ## Skill workspace
 
 The usage guide lives in `skill-body/SKILL.md`; the build renders it to `dist/out/ego-browser/SKILL.md`, where `ego-browser skill` prints it. The build copies the entry Skill at `../../skills/ego-browser/` to `dist/out/agent-skills/ego-browser`. By default the runtime uses that bundled entry Skill as the agent workspace:
@@ -51,6 +73,7 @@ Override with `EGO_BROWSER_AGENT_WORKSPACE`.
 src/
   run.ts                 CLI entry; reads stdin, injects helpers, executes
   helpers.ts             public helper surface (re-exports + glue)
+  profile-proxy.ts       dedicated profile creation and proxy settings
   page-model.ts          TaskSpace/Page lifecycle and operations
   public-api-schema.ts   v2 validation, help, and reference source
   browser-runtime.ts     bridge to globalThis.ego (CDP, sessions, events)

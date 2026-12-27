@@ -572,6 +572,13 @@ const userPage = task.userPage();
 - **The user names a browser profile.** Only then inspect or choose a profile;
   `help("profiles")` gives the steps. `profileId` takes effect only when the
   space is created.
+- **The user requests a proxy.** Use
+  `await createTaskSpace("north", { proxy: { scheme: "http", host: "127.0.0.1", port: 8101 } })`.
+  Each call creates a separate persistent profile. Omit `profileId`. See
+  `help("createTaskSpace")` for HTTPS, SOCKS5 and authentication. Continue
+  with `useTaskSpace("north")`. If setup fails, stop. Do not retry without
+  the proxy. The proxy covers browser traffic in that profile. Node network
+  requests run separately.
 
 ### Selectors and page scope
 

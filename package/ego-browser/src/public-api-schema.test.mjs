@@ -183,3 +183,48 @@ test("only actions accept a label they do not show", () => {
     /page\.snapshot received unknown option: label/,
   );
 });
+
+test("createTaskSpace accepts only valid dedicated proxies and rejects proxy changes on existing profiles", () => {
+  const valid = { host: "proxy.test", port: 8080 };
+  for (const proxy of [
+    valid,
+    { host: "::1", port: 1080, scheme: "socks5" },
+    { ...valid, scheme: "https", username: "alice", password: "secret" },
+  ]) {
+    validatePublicApiOptions("createTaskSpace", { proxy });
+  }
+  for (const proxy of [
+    undefined,
+    null,
+    [],
+    {},
+    "http://host",
+    { ...valid, host: "user:secret@proxy.test" },
+    { ...valid, host: "http://host" },
+    { ...valid, host: " " },
+    { ...valid, port: 0 },
+    { ...valid, port: 65536 },
+    { ...valid, port: 1.5 },
+    { ...valid, scheme: "socks4" },
+    { ...valid, username: "" },
+    { ...valid, password: "secret" },
+    { ...valid, fallbackToDirect: true },
+  ]) {
+    assert.throws(
+      () => validatePublicApiOptions("createTaskSpace", { proxy }),
+      /proxy/,
+    );
+  }
+  assert.throws(
+    () =>
+      validatePublicApiOptions("createTaskSpace", {
+        proxy: valid,
+        profileId: "Default",
+      }),
+    /cannot combine/,
+  );
+  assert.throws(
+    () => validatePublicApiOptions("taskSpace", { proxy: valid }),
+    /unknown option/,
+  );
+});

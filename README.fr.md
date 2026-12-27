@@ -34,6 +34,11 @@ ego (lite) est un navigateur où vous et vos agents IA travaillez en parallèle.
 
 Les outils existants comme browser-use et agent-browser sont un pont vers le navigateur, pas un navigateur en propre : ils n'en embarquent aucun et doivent donc piloter un navigateur tiers. Vos données de navigation sont rarement reprises intactes, la connexion est instable, et vous finissez par vous disputer le contrôle du navigateur avec l'agent. ego lite est un navigateur à part entière, un seul et même navigateur pensé dès le départ pour que vous le partagiez tous les deux. Aucune configuration supplémentaire, et l'agent accède toujours à vos sessions déjà ouvertes et onglets via `ego-browser`.
 
+## Un proxy par Space sur macOS
+
+Ce fork ajoute la commande `ego-proxy` pour ouvrir plusieurs Spaces avec des
+proxys différents dans une seule instance dédiée. [Installation et exemples](docs/proxy-spaces.md).
+
 ## Démo
 
 https://github.com/user-attachments/assets/ffe7954b-58ee-411e-b35d-ec30c58a08bc

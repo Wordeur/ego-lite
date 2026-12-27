@@ -92,6 +92,9 @@ const USER_CONTROL_REASON_MESSAGES = Object.freeze({
   clipboard: permissionPrompt("clipboard access"),
   local_network_access: permissionPrompt("local network access"),
   storage_access: permissionPrompt("storage access"),
+  proxy_auth: userPromptGuidance(
+    "A proxy sign-in prompt has appeared. Ask the user to sign in to the proxy.",
+  ),
   window_management: permissionPrompt("window management"),
   local_fonts: permissionPrompt("local font access"),
   permission_prompt: userPromptGuidance(

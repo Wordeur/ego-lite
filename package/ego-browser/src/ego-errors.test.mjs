@@ -98,6 +98,10 @@ for (const [reason, firstLine] of [
     "A browser permission prompt for local font access has appeared.",
   ],
   [
+    "proxy_auth",
+    "A proxy sign-in prompt has appeared. Ask the user to sign in to the proxy.",
+  ],
+  [
     "permission_prompt",
     "A browser permission prompt or device chooser has appeared.",
   ],
