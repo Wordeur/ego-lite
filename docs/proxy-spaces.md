@@ -77,13 +77,36 @@ gauche d’**Échap**, ou appuie sur **⌘,** pour ouvrir **Options**. Choisis
 **Avec aperçu** pour afficher le titre, le site, le chemin et la fenêtre
 de l’onglet sélectionné. Ce choix est conservé sur le Mac.
 
+À chaque ouverture, **Space actif** limite les résultats à la fenêtre
+au premier plan. Clique sur **Tous les Spaces** pour étendre la même
+recherche à toutes les fenêtres accessibles. Les deux modes filtrent
+aussi les onglets fermés.
+
 | Action | Résultat |
 | --- | --- |
+| Saisir une adresse et valider | Ouvrir un nouvel onglet dans le Space de départ, même si un onglet correspond |
 | Saisir plusieurs mots | Filtrer par titre, adresse et nom de fenêtre, sans distinction de casse ou d’accents |
 | ↑ ou ↓ | Changer la sélection |
-| Entrée ou clic | Activer l’onglet sélectionné ou lancer la recherche proposée puis fermer la palette |
-| ⌘ Entrée | Ouvrir la recherche Google dans un nouvel onglet de la fenêtre d’origine, même avec des résultats |
+| Entrée ou clic | Exécuter l’action sélectionnée puis fermer la palette |
+| ⌘ Entrée | Ouvrir directement une adresse ou rechercher le texte libre sur Google |
 | Échap | Annuler sans ouvrir d’onglet |
+
+La palette reconnaît les adresses HTTP et HTTPS, les domaines sans
+préfixe, les adresses IP et `localhost`. Par exemple, `example.org/a?q=1`
+ouvre `https://example.org/a?q=1`. Une adresse complète conserve son
+protocole, son port, son chemin, ses paramètres et son fragment.
+
+**Fermés récemment** conserve en mémoire jusqu’à 20 adresses web pour
+l’ensemble de la session, sans doublon dans une même fenêtre. Sélectionne une adresse pour la rouvrir dans sa fenêtre d’origine
+avec son profil et son proxy. Les fenêtres fermées, les onglets privés,
+les URL avec identifiants et les pages internes sont exclus.
+
+Après la première ouverture de la palette, le module compare les onglets
+à chaque invocation, après une nouvelle navigation et environ toutes les
+quatre secondes quand l’instance dédiée est au premier plan et la palette
+masquée. Il peut manquer un onglet ouvert puis fermé entre deux relevés.
+La liste est vide au démarrage et disparaît quand le module quitte.
+Pour vérifier la version du module, lance `~/.local/bin/ego-proxy version`.
 
 La liste est actualisée à chaque ouverture et se limite aux fenêtres et
 onglets que l’interface d’automatisation d’ego-lite expose sur Mac. Les

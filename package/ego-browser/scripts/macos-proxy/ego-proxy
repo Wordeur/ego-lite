@@ -12,6 +12,12 @@ fail() { echo "ego-proxy: $*" >&2; exit 1; }
 [[ $(uname -s) = Darwin ]] || fail "This launcher requires macOS."
 [[ -f "$sdk" ]] || fail "Install the ego-proxy SDK first."
 case "${1:-}" in
+  version)
+    plist="$palette/Contents/Info.plist"
+    [[ -f "$plist" ]] || fail "Ego Palette is not installed."
+    version=$(plutil -extract CFBundleShortVersionString raw -o - "$plist")
+    printf 'Ego Palette %s · %s\n' "$version" "$service"
+    exit 0 ;;
   skill)
     # All examples must keep the agent on the same named service.
     sed 's/ego-browser nodejs/ego-proxy nodejs/g' "$root/sdk/ego-browser/SKILL.macos.md"
@@ -27,7 +33,7 @@ case "${1:-}" in
       *) fail "Usage: ego-proxy palette on|off" ;;
     esac ;;
   start|check|nodejs) command=$1; shift ;;
-  *) fail "Usage: ego-proxy start | palette on|off | skill | check | nodejs [-e script]" ;;
+  *) fail "Usage: ego-proxy start | version | palette on|off | skill | check | nodejs [-e script]" ;;
 esac
 if [[ $# -ne 0 && ! ( $command = nodejs && $# -eq 2 && $1 = -e ) ]]; then
   fail "Pass a script on stdin or with nodejs -e."

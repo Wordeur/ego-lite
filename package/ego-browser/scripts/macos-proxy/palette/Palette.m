@@ -45,7 +45,8 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
     WKWebView *_web;
     NSRect _anchor;
     CGWindowID _windowID;
-    NSArray *_tabs;
+    NSArray *_tabs, *_lastObservation;
+    NSTimer *_historyTimer;
     NSCache *_images;
     BOOL _loaded, _warned;
 }
@@ -95,6 +96,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 }
 
 - (void)stop:(NSNotification *)note {
+    [_historyTimer invalidate];
     if (_shortcut) UnregisterEventHotKey(_shortcut);
     _shortcut = NULL;
     [NSApp terminate:nil];
@@ -128,6 +130,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    _lastObservation = nil;
     _loaded = NO;
     [self updateShortcut:nil];
     [webView reload];
@@ -196,12 +199,31 @@ static NSArray *cacheKey(NSDictionary *tab) {
     });
 }
 
+// The scripting dictionary has no tab-closed notification. Only sample
+// while this browser is frontmost, after the first successful palette use.
+// Never refresh the original window or action keys under a visible panel.
+- (void)observeChanges:(NSTimer *)timer {
+    if (!_loaded || _panel.visible || _tabs || !self.isTargetActive || _browser.failure) return;
+    NSArray *tabs = [_browser readTabsForHistory:YES];
+    if (!_browser.trackable || !tabs.count || [_lastObservation isEqual:tabs]) return;
+    _lastObservation = tabs;
+    [self send:@"window.palette.observe(tabs)" arguments:@{@"tabs":tabs}];
+}
+
 - (void)toggle {
     if (_panel.visible) { [self dismiss]; return; }
     if (!self.isTargetActive || !_loaded) return;
     [self locateWindow];
-    _tabs = [_browser readTabs] ?: @[];
+    _tabs = [_browser readTabsForHistory:NO] ?: @[];
     if (!self.isTargetActive) return;
+    if (_browser.trackable) {
+        _lastObservation = _tabs;
+        if (!_historyTimer) {
+            _historyTimer = [NSTimer scheduledTimerWithTimeInterval:4.0 target:self
+                selector:@selector(observeChanges:) userInfo:nil repeats:YES];
+            _historyTimer.tolerance = 0.5;
+        }
+    }
     BOOL preview = [settings() boolForKey:previewPref];
     BOOL capture = preview && [settings() boolForKey:capturePref];
     BOOL available = NO;
@@ -217,7 +239,7 @@ static NSArray *cacheKey(NSDictionary *tab) {
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:_web];
     NSDictionary *state = @{@"tabs":rows, @"preview":@(preview), @"capture":@(capture),
-        @"canCapture":@(available), @"error":_browser.failure ?: @""};
+        @"canCapture":@(available), @"trackable":@(_browser.trackable), @"error":_browser.failure ?: @""};
     [self send:@"window.palette.open(state)" arguments:@{@"state":state}];
     if (capture) [self rememberFrontTab];
 }
@@ -246,11 +268,20 @@ static NSArray *cacheKey(NSDictionary *tab) {
         if ([action isEqual:@"activate"] && [body[@"key"] isKindOfClass:NSNumber.class]) {
             NSUInteger index = [body[@"key"] unsignedIntegerValue];
             if (index < _tabs.count) ok = [_browser activate:_tabs[index]];
+        } else if ([action isEqual:@"navigate"] && [body[@"url"] isKindOfClass:NSString.class]) {
+            ok = [_browser openAddress:body[@"url"] inWindow:nil];
+        } else if ([action isEqual:@"reopen"] && [body[@"url"] isKindOfClass:NSString.class] &&
+                   [body[@"window"] isKindOfClass:NSString.class]) {
+            ok = [_browser openAddress:body[@"url"] inWindow:body[@"window"]];
         } else if ([action isEqual:@"search"] && [body[@"query"] isKindOfClass:NSString.class]) {
             ok = [_browser openSearch:body[@"query"]];
         }
-        if (ok) [self dismiss];
-        else [self fail:@"Onglet ou fenêtre inaccessible. Rouvre la palette pour actualiser les résultats."];
+        if (ok) {
+            [self dismiss];
+            if (![action isEqual:@"activate"]) [self observeChanges:nil];
+        } else {
+            [self fail:@"Onglet ou fenêtre inaccessible. Rouvre la palette pour actualiser les résultats."];
+        }
     }
 }
 @end
@@ -263,7 +294,8 @@ int main(int argc, const char *argv[]) {
             return 0;
         }
         NSApplication *app = NSApplication.sharedApplication;
-        Palette *palette = [Palette new];
+        // NSApplication.delegate is weak. Keep it alive until the run loop exits.
+        NS_VALID_UNTIL_END_OF_SCOPE Palette *palette = [Palette new];
         app.delegate = palette;
         [app run];
     }

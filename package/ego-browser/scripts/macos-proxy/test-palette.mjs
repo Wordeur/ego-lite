@@ -26,6 +26,8 @@ const tabs = [
   url,
   space,
   group,
+  window: "w" + group,
+  tab: "t" + key,
   key,
 }));
 
@@ -77,13 +79,17 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await page.locator("aside").isVisible(), false);
   assert.equal(await page.isChecked('[value="compact"]'), true);
   assert.equal(await page.locator("main.preview").count(), 0);
-  assert.equal(await results.count(), 8);
+  assert.equal(await results.count(), 3);
+  assert.equal(await page.getAttribute("#current", "aria-pressed"), "true");
   assert.equal(await page.locator("#tabs img").count(), 0);
   assert.equal(
     await query.evaluate((el) => document.activeElement === el),
     true,
   );
   await query.fill("coree SEOUL");
+  assert.equal(await results.count(), 0);
+  await page.click("#scope");
+  assert.equal(await query.inputValue(), "coree SEOUL");
   assert.equal(await results.count(), 2);
   await query.press("ArrowDown");
   assert.match(await selected.innerText(), /Logements/);
@@ -94,7 +100,11 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
 
   await open();
   await query.fill("maps");
+  assert.equal(await results.count(), 1);
+  await page.click("#scope");
   assert.equal(await results.count(), 2);
+  await page.click("#current");
+  assert.equal(await results.count(), 1);
   await query.press("ArrowUp");
   assert.match(await selected.innerText(), /Rechercher/);
   await query.press("Escape");
@@ -125,7 +135,9 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await page.evaluate(() => window.palette.clear());
   await open(prefs);
   assert.equal(await page.isChecked('[value="preview"]'), true);
+  await page.click("#scope");
   await query.fill("example.net");
+  await query.press("ArrowDown");
   assert.equal(await page.textContent("#address"), "example.net/path");
   await page.evaluate(() => {
     const gif = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
@@ -148,6 +160,55 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await page.textContent("#error"), "Onglet fermé");
   await page.click("#web button");
   assert.deepEqual((await messages()).at(-1), { action: "search", query: "" });
+  for (const [input, url] of [
+    ["youtube.com", "https://youtube.com/"],
+    ["open.spotify.com/track/1", "https://open.spotify.com/track/1"],
+    ["https://EXAMPLE.org:8080/a?b=1#c", "https://example.org:8080/a?b=1#c"],
+    ["http://localhost:3000", "http://localhost:3000/"],
+    ["127.0.0.1:8000", "http://127.0.0.1:8000/"],
+    ["[::1]:8000", "http://[::1]:8000/"],
+    ["bücher.de", "https://xn--bcher-kva.de/"],
+  ]) {
+    await open();
+    await query.fill(input);
+    assert.match(await selected.innerText(), /Ouvrir/);
+    await query.press("Enter");
+    assert.deepEqual(await messages(), [{ action: "navigate", url }]);
+  }
+  for (const input of ["prix 2.5", "2026", "name@example.org", "file:///x"]) {
+    await open();
+    await query.fill(input);
+    await query.press("Enter");
+    assert.deepEqual(await messages(), [{ action: "search", query: input }]);
+  }
+
+  await open();
+  await query.fill("https://name:secret@example.org");
+  await query.press("Enter");
+  assert.deepEqual(await messages(), []);
+  assert.equal(await page.isVisible("#error"), true);
+
+  const closed = page.locator("#closed button");
+  await open({ trackable: true });
+  const remaining = tabs.filter((tab) => ![1, 4, 7].includes(tab.key));
+  await open({ trackable: true, tabs: remaining });
+  assert.equal(await closed.count(), 1);
+  assert.match(await closed.innerText(), /notion.so\/notes/);
+  await page.click("#scope");
+  assert.equal(await closed.count(), 2);
+  await query.fill("logements");
+  assert.equal(await closed.count(), 1);
+  await query.press("Enter");
+  assert.deepEqual(await messages(), [
+    { action: "reopen", window: "w1", url: "https://airbnb.fr/" },
+  ]);
+  await open({ trackable: false, tabs: remaining });
+  await page.click("#scope");
+  assert.equal(await closed.count(), 0);
+  await open({ trackable: true });
+  await page.click("#scope");
+  assert.equal(await closed.count(), 0);
+
   await open({ preview: true, canCapture: false });
   await page.click("#gear");
   assert.equal(await page.isVisible("#pictures"), false);

@@ -44,7 +44,8 @@ function describe(tab) {
     domain = url.hostname.replace(/^www\./, "");
     // Never echo credentials, query strings or fragments in the preview.
     if (url.protocol === "https:" || url.protocol === "http:") {
-      address = domain + (url.pathname === "/" ? "" : url.pathname);
+      const port = url.port ? ":" + url.port : "";
+      address = domain + port + (url.pathname === "/" ? "" : url.pathname);
       icon = glyph(domain, url.pathname);
     } else {
       address = url.protocol + (domain ? "//" + domain : "");
@@ -62,6 +63,85 @@ function describe(tab) {
     text: fold([title, tab.url, tab.space].join(" ")),
   };
 }
+
+// Use the browser's URL parser for IDNs, ports, IP literals and escaping.
+// A bare word remains a search. Never allow a script, file or credentials.
+function webAddress(text) {
+  const value = text.trim();
+  if (!value || /[\u0000-\u001f\\]/.test(value)) return null;
+  const explicit = /^https?:\/\//i.test(value);
+  const input = value.replace(/^(?:https?:)?\/\//i, "");
+  const host = input.split(/[/?#]/, 1)[0];
+  if (!host || /[\s@]/.test(host)) return null;
+  if (!explicit && /\s/.test(input)) return null;
+  if (!explicit && /^[\d.]+(?::\d+)?$/.test(host)) {
+    if (!/^\d+(?:\.\d+){3}(?::\d+)?$/.test(host)) return null;
+  }
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+  try {
+    const prefix = local ? "http://" : "https://";
+    const url = new URL(explicit ? value : prefix + input);
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    if (url.username || url.password || !url.hostname) return null;
+    const name = url.hostname.replace(/\.$/, "");
+    if (!name.startsWith("[")) {
+      if (!explicit && !local && !name.includes(".")) return null;
+      if (name.split(".").some((part) => !part || /^-|-$/.test(part))) {
+        return null;
+      }
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+// Only complete, non-private observations from the current browser process
+// reach this function. Session IDs survive reordering of the windows.
+let previous = new Map();
+let recent = [];
+function observe(snapshot) {
+  const live = new Map();
+  const windows = new Map();
+  const known = new Set();
+  for (const { window, tab, title, url, space, group } of snapshot) {
+    windows.set(window, { space, group });
+    known.add(window + "\n" + url);
+    live.set(tab, { window, tab, title, url });
+  }
+  for (const [id, old] of previous) {
+    if (live.has(id) || !windows.has(old.window)) continue;
+    if (!/^https?:\/\//i.test(old.url) || !webAddress(old.url)) continue;
+    recent.unshift(old);
+  }
+  previous = live;
+  recent = recent.filter((old) => {
+    const key = old.window + "\n" + old.url;
+    if (!windows.has(old.window) || known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
+  recent.length = Math.min(20, recent.length);
+  return recent.map((old) => ({
+    ...old,
+    ...windows.get(old.window),
+    closed: true,
+  }));
+}
+
+let everySpace = false;
+let destination = null;
+const invalidAddress = "Vérifie l’adresse et retire les identifiants.";
+const closed = $("#closed");
+function changeScope(enabled) {
+  everySpace = enabled;
+  $("#current").setAttribute("aria-pressed", String(!enabled));
+  $("#scope").setAttribute("aria-pressed", String(enabled));
+  render();
+  query.focus();
+}
+$("#current").onclick = () => changeScope(false);
+$("#scope").onclick = () => changeScope(true);
 
 let all = [],
   matches = [],
@@ -97,7 +177,8 @@ function setMode(enabled, capture, supported) {
 }
 
 function showPreview() {
-  const tab = matches[selected];
+  const direct = destination && describe({ url: destination.href });
+  const tab = matches[selected] || direct;
   const q = query.value.trim();
   picture.hidden = !tab?.image;
   if (tab?.image) picture.src = tab.image;
@@ -109,8 +190,10 @@ function showPreview() {
       : "+";
   addGlyph($("#picture span"), tab ? tab.icon : q ? "google" : "");
   $("#name").textContent = tab ? tab.title : q || "Nouvel onglet";
-  $("#address").textContent = tab ? tab.address : q ? "google.com" : "";
-  $("#source").textContent = tab ? tab.space : "Dans le Space actif";
+  $("#address").textContent = tab?.closed
+    ? tab.url
+    : tab?.address || (q ? "google.com" : "");
+  $("#source").textContent = tab?.space || "Dans le Space actif";
 }
 
 function select(index, scroll = false) {
@@ -127,18 +210,36 @@ function run(index) {
   if (busy) return;
   busy = true;
   const tab = matches[index];
-  if (tab) post("activate", { key: tab.key });
-  else post("search", { query: query.value.trim() });
+  if (tab?.closed) {
+    post("reopen", { window: tab.window, url: tab.url });
+  } else if (tab) {
+    post("activate", { key: tab.key });
+  } else if (destination) {
+    post("navigate", { url: destination.href });
+  } else if (/^https?:\/\//i.test(query.value.trim())) {
+    showError(invalidAddress);
+  } else {
+    post("search", { query: query.value.trim() });
+  }
 }
 
 function render() {
   const q = query.value.trim();
   const words = fold(q).split(/\s+/);
-  matches = all.filter((t) => words.every((w) => t.text.includes(w)));
+  destination = webAddress(q);
+  matches = all.filter(
+    (t) =>
+      (everySpace || t.group === 0) && words.every((w) => t.text.includes(w)),
+  );
+  const opened = matches.filter((t) => !t.closed).length;
+  const closedCount = matches.length - opened;
+  $("#recent").hidden = !closedCount;
+  $("#closedLabel").textContent = "Fermés récemment · " + closedCount;
+  closed.replaceChildren();
   $("#clear").hidden = !query.value;
-  $("#count").textContent = matches.length
-    ? "Onglets ouverts · " + matches.length
-    : "Aucun onglet trouvé";
+  $("#count").textContent = opened
+    ? "Onglets ouverts · " + opened
+    : "Aucun onglet ouvert";
   tabs.replaceChildren();
   web.replaceChildren();
   rows = [...matches, null].map((tab, i) => {
@@ -151,14 +252,29 @@ function render() {
         icon.textContent = Array.from(tab.domain || tab.title)[0].toUpperCase();
       }
       row.querySelector("strong").textContent = tab.title;
-      row.querySelector("small").textContent = tab.domain;
+      const detail = row.querySelector("small");
+      detail.textContent = tab.closed ? tab.url : tab.domain;
       const space = row.querySelector(".space");
       space.textContent = tab.space;
       space.dataset.color = String(tab.group % 4);
       row.title = [tab.title, tab.address, tab.space]
         .filter(Boolean)
         .join(" · ");
-      tabs.append(row);
+      if (tab.closed) {
+        row.title = "Rouvrir · " + tab.url + " · " + tab.space;
+        closed.append(row);
+      } else {
+        tabs.append(row);
+      }
+    } else if (destination) {
+      row.querySelector(".icon").textContent = "↗";
+      row.querySelector("strong").textContent = "Ouvrir " + q;
+      row.title = destination.href;
+      web.append(row);
+    } else if (/^https?:\/\//i.test(q)) {
+      row.querySelector(".icon").textContent = "!";
+      row.querySelector("strong").textContent = "Adresse web non valide";
+      web.append(row);
     } else {
       if (q) addGlyph(row.querySelector(".icon"), "google");
       else row.querySelector(".icon").textContent = "+";
@@ -175,7 +291,8 @@ function render() {
     return row;
   });
   tabs.scrollTop = 0;
-  select(0);
+  closed.scrollTop = 0;
+  select(destination ? matches.length : 0);
 }
 
 function showError(message) {
@@ -186,16 +303,17 @@ function showError(message) {
 let canCapture = false;
 
 window.palette = {
+  observe,
   open(state) {
-    all = state.tabs.map(describe);
+    const history = state.trackable ? observe(state.tabs) : [];
+    all = [...state.tabs, ...history].map(describe);
     query.value = "";
     canCapture = state.canCapture;
     showError(state.error || "");
     showOptions(false);
     setMode(Boolean(state.preview), state.capture, canCapture);
-    render();
+    changeScope(false);
     resize();
-    query.focus();
   },
   image(key, image) {
     if (!$("#capture").checked) return;
@@ -241,7 +359,10 @@ $("#clear").onclick = () => {
   query.focus();
 };
 $("#escape").onclick = () => post("cancel");
-query.oninput = render;
+query.oninput = () => {
+  if ($("#error").textContent === invalidAddress) showError("");
+  render();
+};
 document.addEventListener("keydown", (event) => {
   if (event.isComposing || event.defaultPrevented) return;
   if (event.key === "Escape") {

@@ -3,9 +3,11 @@
 /// macOS Automation addresses one running process. No Space is claimed or handed off.
 @interface Browser : NSObject
 - (instancetype)initWithPID:(pid_t)pid;
-- (NSArray<NSDictionary *> *)readTabs;
+- (NSArray<NSDictionary *> *)readTabsForHistory:(BOOL)sampling;
 - (BOOL)activate:(NSDictionary *)tab;
 - (BOOL)openSearch:(NSString *)query;
+- (BOOL)openAddress:(NSString *)address inWindow:(NSString *)windowID;
+@property(readonly) BOOL trackable;
 @property(readonly) NSString *failure;
 @property(readonly) NSDictionary *frontTab;
 @end

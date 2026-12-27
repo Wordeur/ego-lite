@@ -9,7 +9,9 @@ a stable association with Space names or an image for every background tab.
 
 The macOS launcher supplies a companion for the dedicated browser process.
 It reads the scriptable windows on each invocation, with separate Apple
-events for tab IDs, titles and URLs in each window. An optional preview
+events for tab IDs, titles and URLs in each window. Without a tab closure
+event or a recently closed list, it also compares foreground snapshots
+every four seconds. This can miss short-lived tabs. An optional preview
 can remember the foreground window, subject to screen capture permission.
 Neither window order nor title matching can identify every hidden Space.
 
@@ -17,7 +19,10 @@ Please provide a browser-side New Tab action with a compact default and
 a persistent preview option. Populate it in the browser UI from a single
 snapshot of open tabs across Spaces in this instance. Each row needs a
 stable Space and tab ID, the Space title, page title, URL, favicon and an
-optional cached tab thumbnail. Separate normal and private windows.
+optional cached tab thumbnail. Separate normal and private windows. Default to the active Space and
+allow widening the scope to all Spaces. Include recently closed web tabs
+with a browser-side restore action scoped to the original profile. Give
+explicit web addresses precedence over search on confirmation.
 Selecting a row should reveal that Space and tab without changing agent
 ownership. A new search should use the originating Space and its profile.
 Escape should leave the tab strip unchanged.

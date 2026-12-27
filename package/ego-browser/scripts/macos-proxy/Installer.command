@@ -19,4 +19,5 @@ else
   install -m 700 ./ego-proxy "$launcher"
   "$launcher" palette on
 fi
+"$HOME/.local/bin/ego-proxy" version
 echo "Dans l’instance ego-proxy, appuie sur ⌘T puis sur le bouton Options pour activer l’aperçu."

@@ -30,7 +30,7 @@
 
 // The bridge uses 1-based indices. Resolve them afresh when accepting a
 // selection, since the user or agent may have moved or closed a tab.
-- (NSArray<NSDictionary *> *)readTabs {
+- (NSArray<NSDictionary *> *)readTabsForHistory:(BOOL)sampling {
     _failure = nil;
     _windowID = nil;
     _frontTab = nil;
@@ -41,9 +41,14 @@
         for (SBObject *window in windows) {
             NSString *wid = [window.id description];
             NSString *mode = window.mode;
-            if (!wid.length || !mode.length) continue;
+            if (!wid.length || !mode.length) {
+                _failure = @"Fenêtre indisponible. Rouvre la palette pour actualiser la liste.";
+                if (!_windowID) return @[];
+                continue;
+            }
             BOOL incognito = [mode isEqualToString:@"incognito"];
             if (!_windowID) {
+                if (sampling && incognito) return @[];
                 _windowID = wid;
                 _privateWindow = incognito;
             }
@@ -55,14 +60,14 @@
             NSArray *names = [tabs arrayByApplyingSelector:@selector(name)];
             NSArray *urls = [tabs arrayByApplyingSelector:@selector(URL)];
             NSInteger active = [[window valueForKey:@"activeTabIndex"] integerValue] - 1;
-            if (names.count != ids.count || urls.count != ids.count ||
+            if (!ids || !names || !urls || [ids containsObject:NSNull.null] ||
+                names.count != ids.count || urls.count != ids.count ||
                 ![ids isEqual:[tabs arrayByApplyingSelector:@selector(id)]]) {
                 _failure = @"Des onglets ont changé. Rouvre la palette pour actualiser la liste.";
                 ++group;
                 continue;
             }
             for (NSUInteger i = 0; i < ids.count; ++i) {
-                if (ids[i] == NSNull.null) continue;
                 NSString *url = [urls[i] isKindOfClass:NSString.class] ? urls[i] : @"";
                 NSString *name = [names[i] isKindOfClass:NSString.class] ? names[i] : @"";
                 NSDictionary *tab = @{@"window":wid, @"tab":[ids[i] description], @"key":@(results.count),
@@ -105,20 +110,41 @@
     return NO;
 }
 
+- (BOOL)trackable {
+    return _windowID && !_privateWindow && !_failure;
+}
+
 - (BOOL)openSearch:(NSString *)query {
+    if (!query.length) return [self openAddress:@"" inWindow:nil];
+    NSString *escaped = [query stringByAddingPercentEncodingWithAllowedCharacters:
+                          NSCharacterSet.alphanumericCharacterSet];
+    if (!escaped) return NO;
+    return [self openAddress:[@"https://www.google.com/search?q=" stringByAppendingString:escaped]
+                    inWindow:nil];
+}
+
+// nil targets the original Space. Reopening must never fall back to another
+// window (which might have different accounts or a different proxy).
+- (BOOL)openAddress:(NSString *)address inWindow:(NSString *)windowID {
     @try {
-        SBObject *origin = [self windowWithID:_windowID];
+        if (windowID && (!self.trackable || !windowID.length)) return NO;
+        SBObject *origin = [self windowWithID:windowID ?: _windowID];
         if (!origin) return NO;
-        // Submit only on confirmation. Never navigate to an arbitrary input URL.
         NSDictionary *properties = @{};
-        if (query.length) {
-            NSString *escaped = [query stringByAddingPercentEncodingWithAllowedCharacters:
-                                  NSCharacterSet.alphanumericCharacterSet];
-            properties = @{@"URL":[@"https://www.google.com/search?q=" stringByAppendingString:escaped]};
+        if (address.length) {
+            NSURLComponents *url = [NSURLComponents componentsWithString:address];
+            NSString *scheme = url.scheme.lowercaseString;
+            if (!([scheme isEqual:@"https"] || [scheme isEqual:@"http"]) ||
+                !url.host.length || url.user || url.password || !url.URL) return NO;
+            properties = @{@"URL":url.URL.absoluteString};
         }
         SBObject *tab = [[[_app classForScriptingClass:@"tab"] alloc] initWithProperties:properties];
         if (!tab) return NO;
         [origin.tabs addObject:tab];
+        if (windowID && ![windowID isEqual:_windowID]) {
+            [origin setValue:@NO forKey:@"minimized"];
+            [origin setValue:@1 forKey:@"index"];
+        }
         return YES;
     } @catch (NSException *exception) {
         return NO;

@@ -30,10 +30,22 @@
     </section>
     <p id="error" role="alert" hidden></p>
     <div id="content">
-      <div id="results" role="listbox" aria-label="Onglets et actions">
-        <div class="label"><span id="count" aria-live="polite"></span><span id="scope">Tous les Spaces</span></div>
-        <div id="tabs"></div>
-        <div id="web"></div>
+      <div id="column">
+        <div class="label">
+          <span id="count" aria-live="polite"></span>
+          <div class="scopes" role="group" aria-label="Filtrer par Space">
+            <button type="button" id="current" aria-pressed="true">Space actif</button>
+            <button type="button" id="scope" aria-pressed="false">Tous les Spaces</button>
+          </div>
+        </div>
+        <div id="results" role="listbox" aria-label="Onglets et actions">
+          <div id="tabs" role="group" aria-label="Onglets ouverts"></div>
+          <div id="recent" role="group" aria-labelledby="closedLabel" hidden>
+            <div class="label" id="closedLabel">Fermés récemment</div>
+            <div id="closed"></div>
+          </div>
+          <div id="web"></div>
+        </div>
       </div>
       <aside hidden>
         <div id="picture"><img alt="" hidden><span></span></div>
