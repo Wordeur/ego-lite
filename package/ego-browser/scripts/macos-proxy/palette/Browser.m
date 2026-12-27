@@ -110,8 +110,14 @@
     return NO;
 }
 
+// A partial tab snapshot must not update history, but the service can
+// still be queried when we know the front window is not private.
+- (BOOL)canListSpaces {
+    return _windowID && !_privateWindow;
+}
+
 - (BOOL)trackable {
-    return _windowID && !_privateWindow && !_failure;
+    return self.canListSpaces && !_failure;
 }
 
 - (BOOL)openSearch:(NSString *)query {

@@ -47,6 +47,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
     CGWindowID _windowID;
     NSArray *_tabs, *_lastObservation;
     NSTimer *_historyTimer;
+    NSTask *_inventory;
     NSCache *_images;
     BOOL _loaded, _warned;
 }
@@ -96,6 +97,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 }
 
 - (void)stop:(NSNotification *)note {
+    [self cancelInventory];
     [_historyTimer invalidate];
     if (_shortcut) UnregisterEventHotKey(_shortcut);
     _shortcut = NULL;
@@ -148,6 +150,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 - (void)windowDidResignKey:(NSNotification *)note { [self dismiss]; }
 
 - (void)dismiss {
+    [self cancelInventory];
     if (!_tabs) return;
     _tabs = nil;
     if (!_panel.visible) return;
@@ -239,9 +242,74 @@ static NSArray *cacheKey(NSDictionary *tab) {
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:_web];
     NSDictionary *state = @{@"tabs":rows, @"preview":@(preview), @"capture":@(capture),
-        @"canCapture":@(available), @"trackable":@(_browser.trackable), @"error":_browser.failure ?: @""};
+        @"canCapture":@(available), @"trackable":@(_browser.trackable),
+        @"canListSpaces":@(_browser.canListSpaces), @"error":_browser.failure ?: @""};
     [self send:@"window.palette.open(state)" arguments:@{@"state":state}];
     if (capture) [self rememberFrontTab];
+}
+
+// AppleScript enumerates windows, not the Spaces hosted inside one window.
+// Query only the named browser, on demand, and discard late replies.
+- (void)cancelInventory {
+    NSTask *task = _inventory;
+    _inventory = nil;
+    if (task.running) [task terminate];
+}
+
+- (void)completeInventory:(NSNumber *)request spaces:(NSArray *)spaces {
+    [self send:@"window.palette.spaces(request,spaces)"
+      arguments:@{@"request":request, @"spaces":spaces ?: NSNull.null}];
+}
+
+- (void)loadSpaces:(NSNumber *)request {
+    [self cancelInventory];
+    if (!_browser.canListSpaces || _target.terminated) {
+        [self completeInventory:request spaces:nil];
+        return;
+    }
+    NSString *path = [NSBundle.mainBundle pathForResource:@"spaces" ofType:@"mjs"];
+    NSFileHandle *script = path ? [NSFileHandle fileHandleForReadingAtPath:path] : nil;
+    NSURL *cli = [_target.bundleURL URLByAppendingPathComponent:
+        @"Contents/Frameworks/ego Framework.framework/Versions/Current/Helpers/ego-browser"];
+    if (!script || !cli) {
+        [self completeInventory:request spaces:nil];
+        return;
+    }
+    NSTask *task = [NSTask new];
+    task.executableURL = cli;
+    NSString *sdk = [NSHomeDirectory() stringByAppendingPathComponent:@".local/share/ego-proxy/sdk/index.js"];
+    task.arguments = @[@"--ego-server-name=wordeur-proxy", @"nodejs", @"--sdk-path", sdk];
+    NSPipe *pipe = [NSPipe pipe];
+    task.standardInput = script;
+    task.standardOutput = pipe;
+    task.standardError = NSFileHandle.fileHandleWithNullDevice;
+    if (![task launchAndReturnError:NULL]) {
+        [self completeInventory:request spaces:nil];
+        return;
+    }
+    _inventory = task;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *bytes = [pipe.fileHandleForReading readDataToEndOfFileAndReturnError:NULL];
+        NSString *output = bytes ? [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding] : nil;
+        NSString *prefix = @"EGO_PALETTE_SPACES=";
+        NSArray *spaces = nil;
+        for (NSString *line in [output componentsSeparatedByString:@"\n"]) {
+            if (![line hasPrefix:prefix]) continue;
+            NSData *json = [[line substringFromIndex:prefix.length] dataUsingEncoding:NSUTF8StringEncoding];
+            id result = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
+            if ([result isKindOfClass:NSArray.class]) spaces = result;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_inventory != task) return;
+            self->_inventory = nil;
+            [self completeInventory:request spaces:spaces];
+        });
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self->_inventory != task) return;
+        [self cancelInventory];
+        [self completeInventory:request spaces:nil];
+    });
 }
 
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
@@ -250,6 +318,10 @@ static NSArray *cacheKey(NSDictionary *tab) {
     NSString *action = body[@"action"];
     if ([action isEqual:@"resize"]) {
         [self resize:NSMakeSize([body[@"width"] doubleValue], [body[@"height"] doubleValue])];
+    } else if ([action isEqual:@"listSpaces"] && [body[@"request"] isKindOfClass:NSNumber.class]) {
+        [self loadSpaces:body[@"request"]];
+    } else if ([action isEqual:@"cancelSpaces"]) {
+        [self cancelInventory];
     } else if ([action isEqual:@"cancel"]) {
         [self dismiss];
     } else if ([action isEqual:@"settings"]) {

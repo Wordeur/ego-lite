@@ -78,9 +78,19 @@ gauche d’**Échap**, ou appuie sur **⌘,** pour ouvrir **Options**. Choisis
 de l’onglet sélectionné. Ce choix est conservé sur le Mac.
 
 À chaque ouverture, **Space actif** limite les résultats à la fenêtre
-au premier plan. Clique sur **Tous les Spaces** pour étendre la même
-recherche à toutes les fenêtres accessibles. Les deux modes filtrent
-aussi les onglets fermés.
+au premier plan. Clique sur **Tous les Spaces** pour conserver ta saisie
+et interroger l’instance `wordeur-proxy`. Même sans texte, la palette
+affiche le nombre de Spaces signalés par ego-lite et alterne leurs
+résultats. Recherche par nom de Space, titre ou adresse si elle est disponible.
+
+- La liste du haut sert à retrouver un Space. Pour les Spaces contrôlés par
+  l’utilisateur, ego-lite peut fournir uniquement les titres récents.
+  Appuie sur **Échap** puis **⌥S** pour choisir le Space dans ego-lite.
+- **Accès direct** regroupe les onglets que macOS peut activer par leur
+  identifiant. Les autres fenêtres passent en tête. Un onglet peut figurer
+  dans les deux listes. Un titre identique dans deux profils ne suffit
+  jamais à déterminer quel onglet activer.
+- **Fermés récemment** suit le même filtre de fenêtres que **Accès direct**.
 
 | Action | Résultat |
 | --- | --- |
@@ -108,11 +118,12 @@ masquée. Il peut manquer un onglet ouvert puis fermé entre deux relevés.
 La liste est vide au démarrage et disparaît quand le module quitte.
 Pour vérifier la version du module, lance `~/.local/bin/ego-proxy version`.
 
-La liste est actualisée à chaque ouverture et se limite aux fenêtres et
-onglets que l’interface d’automatisation d’ego-lite expose sur Mac. Les
-fenêtres privées restent séparées. Un Space masqué peut être absent. Si
-ego-lite ne transmet pas de nom de fenêtre, la palette affiche « Fenêtre »
-et un numéro. Elle ne demande jamais le contrôle d’un Space.
+La palette actualise les fenêtres à chaque ouverture et la liste des
+Spaces à chaque clic sur **Tous les Spaces**. Si la lecture échoue, clique
+à nouveau pour réessayer. Les fenêtres privées restent séparées et
+n’interrogent jamais la liste des Spaces. Si ego-lite ne transmet pas
+de nom de fenêtre, la palette affiche « Fenêtre » et un numéro. Elle ne
+demande jamais le contrôle d’un Space.
 
 À partir de macOS 14, tu peux aussi cocher **Afficher les miniatures des
 onglets visités**. Cette option demande l’autorisation d’enregistrer l’écran.

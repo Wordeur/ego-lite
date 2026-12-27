@@ -13,7 +13,10 @@ events for tab IDs, titles and URLs in each window. Without a tab closure
 event or a recently closed list, it also compares foreground snapshots
 every four seconds. This can miss short-lived tabs. An optional preview
 can remember the foreground window, subject to screen capture permission.
-Neither window order nor title matching can identify every hidden Space.
+On request the companion also lists Spaces in the named instance. It
+reads tabs for agent-owned Spaces and recent titles for the others.
+These search results are informational. Neither window order nor title
+matching can identify a hidden Space and reveal the correct tab.
 
 Please provide a browser-side New Tab action with a compact default and
 a persistent preview option. Populate it in the browser UI from a single

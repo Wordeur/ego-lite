@@ -154,7 +154,9 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await page.getAttribute("#picture img", "src"), null);
   await page.click("#clear");
   assert.equal(await results.count(), 8);
-  await results.nth(6).click();
+  assert.match(await results.first().innerText(), /Corée/);
+  assert.match(await results.nth(1).innerText(), /Mexique/);
+  await results.filter({ hasText: "Mexico City Radio" }).click();
   assert.deepEqual((await messages()).at(-1), { action: "activate", key: 6 });
   await page.evaluate(() => window.palette.error("Onglet fermé"));
   assert.equal(await page.textContent("#error"), "Onglet fermé");
@@ -212,5 +214,71 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await open({ preview: true, canCapture: false });
   await page.click("#gear");
   assert.equal(await page.isVisible("#pictures"), false);
+  // Three Spaces in the service, just one window exposed by AppleScript.
+  const local = tabs.filter((tab) => tab.group === 0);
+  const spaces = [
+    { id: 1, name: "Tokyo", complete: true, items: local },
+    {
+      id: 2,
+      name: "Corée",
+      complete: false,
+      items: [{ title: "Café Séoul", url: "" }],
+    },
+    { id: 3, name: "Mexique", complete: true, items: [tabs[6]] },
+  ];
+  const entries = page.locator("#spaceRows [role=listitem]");
+  const reply = (request, data) =>
+    page.evaluate(
+      ([id, result]) => window.palette.spaces(id, result),
+      [request, data],
+    );
+  await open({ tabs: local, canListSpaces: true, trackable: true });
+  assert.equal(await page.isVisible("#inventory"), false);
+  await page.click("#scope");
+  const lookup = (await messages()).at(-1);
+  assert.equal(lookup.action, "listSpaces");
+  await reply(lookup.request, spaces);
+  assert.match(await page.innerText("#inventoryStatus"), /3 Spaces/);
+  assert.equal(await entries.count(), 5);
+  assert.deepEqual(
+    (await entries.locator(".space").allTextContents()).slice(0, 3),
+    ["Tokyo", "Corée", "Mexique"],
+  );
+  assert.equal(await results.count(), local.length);
+  await query.fill("coree seoul");
+  assert.equal(await entries.count(), 1);
+  assert.match(await entries.first().innerText(), /Café Séoul/);
+  assert.equal(await results.count(), 0);
+  await query.fill("spotify");
+  assert.match(await entries.first().innerText(), /Mexico City Radio/);
+  await page.click("#current");
+  assert.equal(await entries.count(), 0);
+  assert.equal(await query.inputValue(), "spotify");
+  await page.click("#scope");
+  const refresh = (await messages()).at(-1);
+  assert.notEqual(refresh.request, lookup.request);
+  await reply(lookup.request, spaces);
+  assert.equal(await entries.count(), 0);
+  await query.fill("coree");
+  await reply(refresh.request, spaces);
+  assert.match(await entries.first().innerText(), /Corée/);
+  await page.click("#scope");
+  const pending = (await messages()).at(-1);
+  await page.click("#current");
+  assert.equal((await messages()).at(-1).action, "cancelSpaces");
+  await reply(pending.request, spaces);
+  assert.equal(await entries.count(), 0);
+
+  await open({ canListSpaces: false, trackable: false, tabs: local });
+  await page.click("#scope");
+  assert.deepEqual(await messages(), []);
+  assert.equal(await entries.count(), 0);
+  await open({ canListSpaces: true });
+  await page.click("#scope");
+  await query.press("ArrowDown");
+  await reply((await messages()).at(-1).request, null);
+  assert.match(await page.innerText("#inventoryStatus"), /indisponible/);
+  await query.press("Enter");
+  assert.deepEqual((await messages()).at(-1), { action: "activate", key: 5 });
   assert.deepEqual(errors, []);
 });

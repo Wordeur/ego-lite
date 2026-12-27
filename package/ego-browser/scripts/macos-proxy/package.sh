@@ -13,7 +13,7 @@ trap 'rm -rf "$stage"' EXIT
 dir="$stage/$name"
 mkdir -p "$dir/palette/prebuilt"
 cp "$here"/{install.sh,Installer.command,ego-proxy,check.mjs,SKILL.md} "$dir/"
-cp "$here"/palette/{build.sh,Info.plist,index.html,palette.css,palette.js} "$dir/palette/"
+cp "$here"/palette/{build.sh,Info.plist,index.html,palette.css,palette.js,spaces.mjs} "$dir/palette/"
 for arch in arm64 x86_64; do
   bin="$dir/palette/prebuilt/EgoPalette-$arch"
   if [[ -n ${2:-} ]]; then

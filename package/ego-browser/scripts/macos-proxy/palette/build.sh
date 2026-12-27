@@ -28,7 +28,7 @@ else
   compile "$arch" "$bin"
 fi
 install -m 600 Info.plist "$contents/Info.plist"
-for file in index.html palette.css palette.js; do
+for file in index.html palette.css palette.js spaces.mjs; do
   install -m 600 "$file" "$contents/Resources/$file"
 done
 codesign --force --sign - "$stage/Ego Palette.app"

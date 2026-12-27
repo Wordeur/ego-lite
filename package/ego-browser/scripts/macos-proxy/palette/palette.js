@@ -133,7 +133,124 @@ let everySpace = false;
 let destination = null;
 const invalidAddress = "Vérifie l’adresse et retire les identifiants.";
 const closed = $("#closed");
+// Keep the read-only Space inventory separate from native activation keys.
+// Names and recent titles can be duplicated across different proxy profiles.
+let canListSpaces = false;
+let scopeRequest = 0;
+let inventory = null;
+const inventoryBox = $("#inventory");
+const spaceRows = $("#spaceRows");
+const statusLine = $("#inventoryStatus");
+
+function showInventory(words) {
+  spaceRows.replaceChildren();
+  inventoryBox.hidden = !everySpace;
+  if (!everySpace) return;
+  if (!canListSpaces) {
+    statusLine.textContent =
+      "Recherche limitée aux fenêtres accessibles sur ce Mac.";
+    return;
+  }
+  if (inventory === null) {
+    statusLine.textContent = "Lecture des Spaces d’ego-lite…";
+    return;
+  }
+  if (!inventory) {
+    statusLine.textContent =
+      "Liste indisponible. Clique sur Tous les Spaces pour réessayer.";
+    return;
+  }
+
+  const groups = [];
+  let partial = false;
+  for (const space of inventory) {
+    const items = space.items.length
+      ? space.items
+      : [{ title: "Aucun titre disponible", url: "" }];
+    const group = items
+      .map((item) => describe({ ...item, space: space.name, group: space.id }))
+      .filter((tab) => words.every((word) => tab.text.includes(word)));
+    if (group.length) {
+      groups.push(group);
+      partial ||= !space.complete;
+    }
+  }
+
+  const total = inventory.length;
+  const count = total + (total === 1 ? " Space" : " Spaces");
+  if (!groups.length) {
+    statusLine.textContent = total
+      ? count + " · Aucun titre correspondant"
+      : "Aucun Space signalé par ego-lite.";
+    return;
+  }
+  statusLine.textContent = [
+    count,
+    partial ? "Titres récents inclus" : "",
+    "Échap puis ⌥S pour changer de Space",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // A long first Space should not push the other Spaces below the fold.
+  for (const tab of interleave(groups)) {
+    const item = document.createElement("div");
+    item.setAttribute("role", "listitem");
+    const content = document.createElement("span");
+    content.className = "copy";
+    const title = document.createElement("strong");
+    title.textContent = tab.title;
+    content.append(title);
+    if (tab.address) {
+      const field = document.createElement("small");
+      field.textContent = tab.address;
+      content.append(field);
+    }
+    const label = document.createElement("span");
+    label.className = "space";
+    label.textContent = tab.space;
+    label.dataset.color = String(tab.group % 4);
+    item.title = [tab.space, tab.title, tab.address]
+      .filter(Boolean)
+      .join(" · ");
+    item.append(content, label);
+    spaceRows.append(item);
+  }
+  spaceRows.scrollTop = 0;
+}
+
+function interleave(groups) {
+  const ordered = [];
+  let pending = groups;
+  for (let i = 0; pending.length; i++) {
+    pending = pending.filter((group) => group.length > i);
+    for (const group of pending) ordered.push(group[i]);
+  }
+  return ordered;
+}
+
+function otherWindowsFirst(items) {
+  const windows = new Map();
+  const local = [];
+  const history = [];
+  for (const tab of items) {
+    if (tab.closed) history.push(tab);
+    else if (!tab.group) local.push(tab);
+    else {
+      if (!windows.has(tab.group)) windows.set(tab.group, []);
+      windows.get(tab.group).push(tab);
+    }
+  }
+  return [...interleave([...windows.values()]), ...local, ...history];
+}
+
 function changeScope(enabled) {
+  if (everySpace && canListSpaces && inventory === null) post("cancelSpaces");
+  inventory = null;
+  scopeRequest++;
+  if (enabled && canListSpaces) {
+    post("listSpaces", { request: scopeRequest });
+  }
   everySpace = enabled;
   $("#current").setAttribute("aria-pressed", String(!enabled));
   $("#scope").setAttribute("aria-pressed", String(enabled));
@@ -231,15 +348,23 @@ function render() {
     (t) =>
       (everySpace || t.group === 0) && words.every((w) => t.text.includes(w)),
   );
+  if (everySpace) matches = otherWindowsFirst(matches);
+  showInventory(words);
   const opened = matches.filter((t) => !t.closed).length;
   const closedCount = matches.length - opened;
   $("#recent").hidden = !closedCount;
   $("#closedLabel").textContent = "Fermés récemment · " + closedCount;
   closed.replaceChildren();
   $("#clear").hidden = !query.value;
-  $("#count").textContent = opened
-    ? "Onglets ouverts · " + opened
-    : "Aucun onglet ouvert";
+  $("#count").textContent = everySpace
+    ? "Onglets par Space"
+    : opened
+      ? "Onglets ouverts · " + opened
+      : "Aucun onglet ouvert";
+  $("#directLabel").hidden = !everySpace;
+  $("#directLabel").textContent = opened
+    ? "Accès direct · " + opened
+    : "Aucun accès direct";
   tabs.replaceChildren();
   web.replaceChildren();
   rows = [...matches, null].map((tab, i) => {
@@ -304,6 +429,12 @@ let canCapture = false;
 
 window.palette = {
   observe,
+  spaces(request, spaces) {
+    if (!everySpace || request !== scopeRequest || !canListSpaces) return;
+    inventory = Array.isArray(spaces) ? spaces : false;
+    showInventory(fold(query.value).split(/\s+/));
+    resize();
+  },
   open(state) {
     const history = state.trackable ? observe(state.tabs) : [];
     all = [...state.tabs, ...history].map(describe);
@@ -313,6 +444,7 @@ window.palette = {
     showOptions(false);
     setMode(Boolean(state.preview), state.capture, canCapture);
     changeScope(false);
+    canListSpaces = Boolean(state.canListSpaces);
     resize();
   },
   image(key, image) {
@@ -329,6 +461,10 @@ window.palette = {
     );
   },
   clear() {
+    scopeRequest++;
+    everySpace = false;
+    canListSpaces = false;
+    inventory = null;
     all = [];
     query.value = "";
     showError("");

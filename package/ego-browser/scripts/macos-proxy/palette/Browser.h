@@ -7,6 +7,7 @@
 - (BOOL)activate:(NSDictionary *)tab;
 - (BOOL)openSearch:(NSString *)query;
 - (BOOL)openAddress:(NSString *)address inWindow:(NSString *)windowID;
+@property(readonly) BOOL canListSpaces;
 @property(readonly) BOOL trackable;
 @property(readonly) NSString *failure;
 @property(readonly) NSDictionary *frontTab;
