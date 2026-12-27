@@ -251,7 +251,7 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await results.count(), 0);
   await entries.first().click();
   assert.equal(await entries.first().getAttribute("aria-selected"), "true");
-  assert.match(await page.innerText("#error"), /ne permet pas/);
+  assert.equal(await page.isVisible("#error"), false);
   assert.equal((await messages()).at(-1).action, "listSpaces");
   await query.press("Enter");
   assert.equal((await messages()).at(-1).action, "listSpaces");
@@ -293,5 +293,15 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await results.count(), tabs.length);
   await results.filter({ hasText: "Mexico City Radio" }).click();
   assert.deepEqual((await messages()).at(-1), { action: "activate", key: 6 });
+  assert.equal(await page.locator("button .space-heading").count(), 0);
+  assert.equal(await page.locator("#inventoryLabel").count(), 0);
+  assert.equal(
+    await page.getAttribute("#inventoryStatus", "class"),
+    "visually-hidden",
+  );
+  assert.equal(
+    await page.locator(".space-heading[tabindex]").count(),
+    0,
+  );
   assert.deepEqual(errors, []);
 });

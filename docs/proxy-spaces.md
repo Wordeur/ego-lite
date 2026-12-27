@@ -83,19 +83,20 @@ de l’onglet sélectionné. Ce choix est conservé sur le Mac.
 
 À chaque ouverture, **Space actif** limite les résultats à la fenêtre
 au premier plan. Clique sur **Tous les Spaces** pour conserver ta saisie
-et interroger l’instance `wordeur-proxy`. Même sans texte, la palette
-affiche le nombre de Spaces signalés par ego-lite. Les résultats sont
-regroupés par Space, dans l’ordre alphabétique, avec un en-tête par groupe.
+et interroger l’instance `wordeur-proxy`. Même sans texte, les résultats
+sont regroupés par Space, dans l’ordre alphabétique, avec un en-tête par groupe.
 Recherche par nom de Space, titre ou adresse si elle est disponible.
 
-- **Autres Spaces** utilise les mêmes lignes, icônes et surlignages
-  qu’**Accès direct**. Le survol, le clic et les flèches sélectionnent
-  un résultat et affichent son aperçu si cette option est activée.
-  Pour ces onglets masqués, la confirmation affiche une explication et
-  conserve la palette ouverte. L’API actuelle ne permet pas de les révéler.
-  Appuie sur **Échap** puis **⌥S** pour choisir leur Space dans ego-lite.
-  Les Spaces contrôlés par l’utilisateur peuvent fournir uniquement des
-  titres récents. La palette n’ouvre pas de copie dans un autre profil.
+- Les résultats des Spaces utilisent les mêmes lignes, icônes et
+  surlignages qu’**Accès direct**. Leurs titres de groupe sont placés
+  au-dessus des onglets et restent en dehors des zones sélectionnables.
+  Le bloc informatif « Autres Spaces » est supprimé.
+  Le survol, le clic et les flèches sélectionnent un résultat et affichent
+  son aperçu si cette option est activée. La confirmation d’un onglet masqué
+  conserve la sélection sans afficher d’alerte. L’API actuelle ne permet
+  toujours pas de le révéler. Appuie sur **Échap** puis **⌥S** pour choisir
+  son Space dans ego-lite. Les Spaces contrôlés par l’utilisateur peuvent
+  fournir uniquement des titres récents.
 - **Accès direct** regroupe les onglets que macOS peut activer par leur
   identifiant. Clique sur un onglet pour afficher sa fenêtre et le
   sélectionner. Un onglet peut figurer

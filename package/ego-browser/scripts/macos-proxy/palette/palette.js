@@ -132,8 +132,6 @@ function observe(snapshot) {
 let everySpace = false;
 let destination = null;
 const invalidAddress = "Vérifie l’adresse et retire les identifiants.";
-const activationUnavailable =
-  "ego-lite ne permet pas d’activer cet onglet masqué. Appuie sur Échap puis ⌥S pour choisir son Space.";
 const closed = $("#closed");
 // Native window/tab IDs and SDK Space IDs use different namespaces.
 // An inventory row can be selected without inventing an activation key.
@@ -290,7 +288,8 @@ function run(index) {
   const tab = matches[index];
   if (tab?.inventory) {
     select(index);
-    showError(activationUnavailable);
+    // Selection is available even while native reveal is unsupported.
+    busy = false;
   } else if (tab?.closed) {
     post("reopen", { window: tab.window, url: tab.url });
   } else if (tab) {
@@ -339,11 +338,12 @@ function render() {
     if (tab) {
       const group = (tab.inventory ? "space:" : "window:") + tab.group;
       if (everySpace && !tab.closed && previousGroup !== group) {
-        row.classList.toggle("group-start", true);
-        const heading = document.createElement("span");
+        const heading = document.createElement("div");
         heading.className = "space-heading";
+        heading.setAttribute("role", "presentation");
         heading.textContent = tab.space;
-        row.prepend(heading);
+        const container = tab.inventory ? spaceRows : tabs;
+        container.append(heading);
         previousGroup = group;
       }
       const icon = row.querySelector(".icon");
@@ -491,7 +491,7 @@ $("#clear").onclick = () => {
 };
 $("#escape").onclick = () => post("cancel");
 query.oninput = () => {
-  if ([invalidAddress, activationUnavailable].includes($("#error").textContent)) {
+  if ($("#error").textContent === invalidAddress) {
     showError("");
   }
   render();
