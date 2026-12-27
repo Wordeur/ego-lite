@@ -1757,7 +1757,18 @@ function proxyBrowser() {
     },
     getProfileProxy(id) {
       calls.push(["read", id]);
-      return { proxy: settings.get(id) };
+      const { scheme, host, port, username, password, fallbackToDirect } =
+        settings.get(id);
+      return {
+        id,
+        proxy: {
+          server: `${scheme}://${host}:${port}`,
+          username: username ?? "",
+          hasPassword: Boolean(password),
+          fallbackToDirect,
+        },
+        webrtc: "privacy",
+      };
     },
     deleteProfile(id) {
       calls.push(["delete", id]);
@@ -1823,6 +1834,88 @@ test("proxy spaces have independent persistent profiles before p1 and resume wit
       ]),
     );
   });
+});
+
+test("createTaskSpace accepts the macOS 0.6.6.28 profile proxy response", async () => {
+  const response = {
+    id: "Profile 2",
+    proxy: {
+      fallbackToDirect: false,
+      hasPassword: false,
+      server: "http://127.0.0.1:8101",
+      username: "",
+    },
+    webrtc: "privacy",
+  };
+  const ego = proxyBrowser();
+  ego.createProfile = () => ({ id: response.id });
+  ego.applyProfileProxy = (id, config) => {
+    assert.equal(id, response.id);
+    assert.deepEqual(config, {
+      scheme: "http",
+      host: "127.0.0.1",
+      port: 8101,
+      fallbackToDirect: false,
+    });
+    return response;
+  };
+  ego.getProfileProxy = () => response;
+  await withEgo(ego, async () => {
+    await createTaskSpace("local", {
+      proxy: { host: "127.0.0.1", port: 8101 },
+    });
+    assert.equal(ego.taskSpaces[0].profileId, response.id);
+  });
+});
+
+test("proxy readback supports default ports, bracketed IPv6 and separate fields", async () => {
+  for (const [requested, active] of [
+    [{ host: "proxy.test", port: 80 }, { server: "http://PROXY.test:80" }],
+    [
+      { scheme: "https", host: "::1", port: 443 },
+      { server: "https://[::1]:443" },
+    ],
+    [
+      { host: "localhost", port: 8101 },
+      { scheme: "http", host: "localhost", port: 8101 },
+    ],
+  ]) {
+    const ego = proxyBrowser();
+    ego.getProfileProxy = () => ({
+      proxy: { ...active, fallbackToDirect: false },
+    });
+    await withEgo(ego, async () => {
+      await createTaskSpace("verified", { proxy: requested });
+      assert.equal(ego.taskSpaces.length, 1);
+    });
+  }
+});
+
+test("proxy readback rejects missing or unsafe fallback and mismatched servers before opening a space", async () => {
+  const server = "http://127.0.0.1:8101";
+  const proxy = { host: "127.0.0.1", port: 8101 };
+  for (const active of [
+    { server },
+    { server, fallbackToDirect: true },
+    { server, fallbackToDirect: "false" },
+    { server: "http://127.0.0.1:8102", fallbackToDirect: false },
+    { server: "socks5://127.0.0.1:8101", fallbackToDirect: false },
+    { server: server + ";direct://", fallbackToDirect: false },
+    {
+      server: "http://other.test:8101",
+      scheme: "http",
+      ...proxy,
+      fallbackToDirect: false,
+    },
+  ]) {
+    const ego = proxyBrowser();
+    ego.getProfileProxy = () => ({ proxy: active });
+    await withEgo(ego, async () => {
+      await assert.rejects(createTaskSpace("unsafe", { proxy }), /proxy/);
+      assert.equal(ego.taskSpaces.length, 0);
+      assert.equal(ego.settings.size, 0);
+    });
+  }
 });
 
 test("proxy creation fails before profile allocation on an unsupported browser", async () => {

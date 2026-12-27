@@ -63,6 +63,31 @@ export function validateProfileProxy(
   }
 }
 
+// The native getter serializes the endpoint as one server string, whereas
+// applyProfileProxy takes three separate fields. Compare the entire endpoint
+// so that additional proxy rules or a DIRECT entry cannot match.
+function matchesProxyServer(
+  active: Record<string, unknown>,
+  requested: ProfileProxy,
+): boolean {
+  const { host, port, scheme = "http" } = requested;
+  if ("server" in active) {
+    if (typeof active.server !== "string") return false;
+    const server = active.server.toLowerCase();
+    const address = host.toLowerCase();
+    return (
+      server === `${scheme}://${address}:${port}` ||
+      (isIP(host) === 6 && server === `${scheme}://[${address}]:${port}`)
+    );
+  }
+  return (
+    active.scheme === scheme &&
+    typeof active.host === "string" &&
+    active.host.toLowerCase() === host.toLowerCase() &&
+    active.port === port
+  );
+}
+
 // Proxy settings apply to a whole profile. Never repurpose a profile that
 // could already have user tabs, another agent's spaces or saved credentials.
 export async function createWithProxyProfile<T>(
@@ -126,16 +151,13 @@ export async function createWithProxyProfile<T>(
         },
       );
     }
-    if (
-      active?.scheme !== scheme ||
-      typeof active.host !== "string" ||
-      active.host.toLowerCase() !== host.toLowerCase() ||
-      active.port !== port ||
-      active.fallbackToDirect !== false
-    ) {
+    if (active?.fallbackToDirect !== false) {
       throw new Error(
-        "Could not confirm the requested proxy with direct fallback disabled",
+        "Could not confirm that direct fallback is disabled for this proxy",
       );
+    }
+    if (!matchesProxyServer(active, config)) {
+      throw new Error("The browser did not confirm the requested proxy server");
     }
     return await create(id);
   } catch (error) {

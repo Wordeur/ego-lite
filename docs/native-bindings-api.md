@@ -234,6 +234,10 @@ await ego.applyProfileProxy(profile.id, {
 const { proxy, webrtc } = await ego.getProfileProxy(profile.id)
 ```
 
+The macOS getter combines the endpoint into `proxy.server`, for example
+`"http://127.0.0.1:8101"`. It reports `proxy.fallbackToDirect` separately
+as a boolean. The SDK checks both before opening a Space.
+
 `applyProfileProxy(id, proxy)` accepts `http`, `https` and `socks5` and optional
 `username` and `password`. Its settings affect every Space in the profile.
 Passing `null` clears the proxy. Applying a proxy does not test reachability.
