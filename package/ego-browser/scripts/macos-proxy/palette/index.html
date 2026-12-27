@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="palette.css">
+  <script defer src="palette.js"></script>
+  <title>Recherche dans ego-proxy</title>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16 16 5.2 5.2"/></svg>
+      <input id="query" type="text" role="combobox" aria-label="Rechercher un onglet ou sur le Web" aria-expanded="true" aria-controls="results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Onglets ou Web">
+      <button id="clear" aria-label="Effacer" hidden>×</button>
+      <button id="gear" aria-label="Options" aria-controls="options" aria-expanded="false" title="Options">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+      </button>
+      <button id="escape" aria-label="Annuler">Échap</button>
+    </header>
+    <section id="options" aria-label="Options" hidden>
+      <strong>Affichage</strong>
+      <label><input type="radio" name="mode" value="compact" checked> Compacte</label>
+      <label><input type="radio" name="mode" value="preview"> Avec aperçu</label>
+      <div id="pictures" hidden>
+        <label><input id="capture" type="checkbox"> Afficher les miniatures des onglets visités</label>
+        <small>À chaque ouverture, seule la fenêtre active d’ego-proxy est capturée. Les images restent en mémoire jusqu’à la fermeture du module. macOS demande l’accès à l’enregistrement de l’écran.</small>
+      </div>
+    </section>
+    <p id="error" role="alert" hidden></p>
+    <div id="content">
+      <div id="results" role="listbox" aria-label="Onglets et actions">
+        <div class="label"><span id="count" aria-live="polite"></span><span id="scope">Tous les Spaces</span></div>
+        <div id="tabs"></div>
+        <div id="web"></div>
+      </div>
+      <aside hidden>
+        <div id="picture"><img alt="" hidden><span></span></div>
+        <strong id="name"></strong>
+        <span id="address"></span>
+        <small id="source"></small>
+      </aside>
+    </div>
+  </main>
+  <template id="icons">
+      <svg id="icon-google" viewBox="0 0 24 24">
+        <path fill="#4285f4" d="M22.6 12.25c0-.76-.07-1.5-.2-2.2H12v4.22h5.94a5.06 5.06 0 0 1-2.21 3.32v2.75h3.57c2.09-1.93 3.3-4.77 3.3-8.09"/>
+        <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.3-2.66l-3.57-2.75a6.7 6.7 0 0 1-3.73 1.05c-2.87 0-5.3-1.93-6.17-4.53H2.15v2.84A11 11 0 0 0 12 23"/>
+        <path fill="#fbbc04" d="M5.83 14.11a6.8 6.8 0 0 1 0-4.22V7.05H2.15a11.2 11.2 0 0 0 0 9.9z"/>
+        <path fill="#ea4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.65l3.14-3.14A10.45 10.45 0 0 0 12 1a11 11 0 0 0-9.85 6.05l3.68 2.84A6.58 6.58 0 0 1 12 5.36"/>
+      </svg>
+      <svg id="icon-maps" viewBox="0 0 24 24">
+        <path fill="#34a853" d="M12 1a8.3 8.3 0 0 1 8.3 8.3c0 5.6-5.5 8.3-7.3 13a1.05 1.05 0 0 1-2 0c-1.15-3-3.6-5.3-5.33-7.9L17 2.7A8.3 8.3 0 0 0 12 1"/>
+        <path fill="#fbbc04" d="M5.67 14.4a8 8 0 0 1-1.95-5.08l5.2-5.92 4 3.42z"/>
+        <path fill="#4285f4" d="M3.72 9.4A8.3 8.3 0 0 1 6.58 3l3.6 3.47-5.44 6.39a8 8 0 0 1-1.02-3.46"/>
+        <path fill="#ea4335" d="M6.58 3A8.2 8.2 0 0 1 17 2.7l-4.1 4.8-2.73-.77Z"/>
+        <path fill="#fbbc04" d="m4.74 12.86 5.71-6.67 2.09 2.06-6.87 6.15Z"/>
+        <path fill="#4285f4" d="M14.4 11.35 20 7.13c1.3 5.47-2.4 8.47-5.2 12.1l-4.3-3.85Z"/>
+        <circle cx="12" cy="9.3" r="3.15" fill="white"/>
+      </svg>
+      <svg id="icon-notes" viewBox="0 0 24 24">
+        <path fill="#fff" stroke="#171717" stroke-width="1.25" d="m2 2.9 15.4-1.1L22 5v16l-15.5 1L2 18.5z"/>
+        <path fill="#171717" d="m2 3 4.5 2.5L22 4.4v1.8l-14.6 1V22l-5.5-3.3zm6.7 5.9 3.35-.3 5.05 7.08v-6L15.8 9v-.9l4.37-.27v.91l-1.1.5v10l-2 .2-5.5-7.55v6.2l1.45.31v.97l-4.39.34v-.97l1.18-.48v-8l-1.1-.48Z"/>
+      </svg>
+      <svg id="icon-youtube" viewBox="0 0 24 24"><rect x=".6" y="4" width="22.8" height="16" rx="5" fill="#ff0033"/><path fill="#fff" d="M10 8.2v7.6l6.3-3.8Z"/></svg>
+      <svg id="icon-music" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><g stroke="#122818" fill="none" stroke-linecap="round"><path stroke-width="2.25" d="M5.4 9q7-2.1 13.2 1.2"/><path stroke-width="1.9" d="M6 12.4q6-1.7 11.5 1"/><path stroke-width="1.7" d="M6.8 15.5q5-1.3 9.5.84"/></g></svg>
+  </template>
+  <template id="row">
+    <button role="option" aria-selected="false">
+      <span class="icon" aria-hidden="true"></span>
+      <span class="copy"><strong></strong><small></small></span>
+      <span class="space"></span>
+      <kbd><span>⌘ </span>↵</kbd>
+    </button>
+  </template>
+</body>
+</html>

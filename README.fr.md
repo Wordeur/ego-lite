@@ -37,7 +37,8 @@ Les outils existants comme browser-use et agent-browser sont un pont vers le nav
 ## Un proxy par Space sur macOS
 
 Ce fork ajoute la commande `ego-proxy` pour ouvrir plusieurs Spaces avec des
-proxys différents dans une seule instance dédiée. [Installation et exemples](docs/proxy-spaces.md).
+proxys différents dans une seule instance dédiée. Sur Mac, `⌘T` y ouvre une
+palette de recherche compacte avec aperçu en option. [Installation et exemples](docs/proxy-spaces.md).
 
 ## Démo
 

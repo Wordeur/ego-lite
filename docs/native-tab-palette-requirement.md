@@ -1,0 +1,27 @@
+# Browser request for a native tab palette
+
+The current client owns the New Tab accelerator, the Space switcher and
+the preview cache. In ego lite 0.6.6.28, `listTaskSpaces()` exposes recent
+titles and ownership. `listTabs()` requires the selected, controlled Space.
+The macOS scripting dictionary in `Contents/Resources/scripting.sdef` exposes
+windows, their given names, tabs and active tab indices. It does not expose
+a stable association with Space names or an image for every background tab.
+
+The macOS launcher supplies a companion for the dedicated browser process.
+It reads the scriptable windows on each invocation, with separate Apple
+events for tab IDs, titles and URLs in each window. An optional preview
+can remember the foreground window, subject to screen capture permission.
+Neither window order nor title matching can identify every hidden Space.
+
+Please provide a browser-side New Tab action with a compact default and
+a persistent preview option. Populate it in the browser UI from a single
+snapshot of open tabs across Spaces in this instance. Each row needs a
+stable Space and tab ID, the Space title, page title, URL, favicon and an
+optional cached tab thumbnail. Separate normal and private windows.
+Selecting a row should reveal that Space and tab without changing agent
+ownership. A new search should use the originating Space and its profile.
+Escape should leave the tab strip unchanged.
+
+This would replace the companion, its macOS permissions and its shortcut
+registration. The agent SDK would still require no tab enumeration across
+unclaimed Spaces, CDP polling or additional saved state.

@@ -14,15 +14,27 @@ l’application déjà installée ou télécharge l’application officielle dan
 `~/Applications` et vérifie sa signature. Si ta version est trop ancienne,
 mets-la à jour avant de relancer le contrôle.
 
-Avec l’archive précompilée décompressée dans Téléchargements, ouvre Terminal
-et lance la commande suivante. Node.js et Git sont inutiles pour cette méthode.
+Pour installer ou mettre à jour le fork, décompresse l’archive précompilée
+`Ego-Proxy-….zip` et ouvre `Installer.command`. Tu peux aussi exécuter
+`bash install.sh` dans le dossier décompressé. L’archive contient les deux
+versions du module macOS, pour Intel et Apple Silicon. Le script signe
+localement le module. La distribution du fork ne bénéficie pas de la
+notarisation Apple. L’application ego-lite officielle reste intacte.
+
+Pour ajouter la palette à une installation existante depuis l’archive
+des **sources GitHub**, ouvre `package/ego-browser/scripts/macos-proxy/Installer.command`.
+Le script utilise les outils de développement Xcode avec le SDK macOS 14
+ou supérieur, compile le module et installe le lanceur. Il réutilise le SDK
+ego-proxy installé et laisse les profils en place. Pour exécuter ce script
+depuis le Terminal à la racine du dossier décompressé, utilise cette commande.
 
 ```bash
-bash "$HOME/Downloads/ego-proxy-macos/install.sh"
+bash package/ego-browser/scripts/macos-proxy/Installer.command
 ```
 
-Pour compiler depuis le dépôt, utilise Node.js 22 ou plus récent et lance
-ces commandes à la racine du dépôt.
+Pour compiler depuis le dépôt, utilise Node.js 22 ou plus récent et les
+outils de développement Xcode avec le SDK macOS 14 ou supérieur. Lance ces
+commandes à la racine du dépôt.
 
 ```bash
 cd package/ego-browser
@@ -51,6 +63,51 @@ les requêtes. Le résultat attendu est
 `OK: two Spaces reached different local HTTP proxies.`. Le contrôle ferme les
 Spaces et tente de supprimer leurs profils temporaires. Il ne teste pas
 la disponibilité de tes propres serveurs proxy.
+
+## Rechercher un onglet avec ⌘T
+
+Dans la fenêtre de l’instance dédiée, appuie sur **⌘T**. Lors de la première
+utilisation, autorise **Ego Palette** à contrôler **ego lite** dans macOS.
+Si nécessaire, retrouve l’autorisation dans Réglages Système → Confidentialité
+et sécurité → Automatisation. Le module accompagne le lanceur et s’arrête
+avec l’instance. Les changements s’appliquent sans recharger le skill.
+
+La palette s’ouvre en mode **Compacte**. Clique sur les deux curseurs à
+gauche d’**Échap**, ou appuie sur **⌘,** pour ouvrir **Options**. Choisis
+**Avec aperçu** pour afficher le titre, le site, le chemin et la fenêtre
+de l’onglet sélectionné. Ce choix est conservé sur le Mac.
+
+| Action | Résultat |
+| --- | --- |
+| Saisir plusieurs mots | Filtrer par titre, adresse et nom de fenêtre, sans distinction de casse ou d’accents |
+| ↑ ou ↓ | Changer la sélection |
+| Entrée ou clic | Activer l’onglet sélectionné ou lancer la recherche proposée puis fermer la palette |
+| ⌘ Entrée | Ouvrir la recherche Google dans un nouvel onglet de la fenêtre d’origine, même avec des résultats |
+| Échap | Annuler sans ouvrir d’onglet |
+
+La liste est actualisée à chaque ouverture et se limite aux fenêtres et
+onglets que l’interface d’automatisation d’ego-lite expose sur Mac. Les
+fenêtres privées restent séparées. Un Space masqué peut être absent. Si
+ego-lite ne transmet pas de nom de fenêtre, la palette affiche « Fenêtre »
+et un numéro. Elle ne demande jamais le contrôle d’un Space.
+
+À partir de macOS 14, tu peux aussi cocher **Afficher les miniatures des
+onglets visités**. Cette option demande l’autorisation d’enregistrer l’écran.
+Le module capture uniquement la fenêtre active de l’instance dédiée à
+l’ouverture de la palette ou à l’activation de l’option. Une miniature
+montre le dernier état capturé, y compris les éléments visibles de la
+fenêtre. Les onglets jamais capturés affichent la fiche du site. Jusqu’à
+24 miniatures restent en mémoire, hors navigation privée. Désactiver
+l’option ou quitter le module les efface. Le filtrage est local et le
+module ne contacte pas les sites pour générer les aperçus.
+
+Pour retrouver le raccourci d’origine, exécute la première commande.
+La seconde réactive la palette.
+
+```bash
+"$HOME/.local/bin/ego-proxy" palette off
+"$HOME/.local/bin/ego-proxy" palette on
+```
 
 ## Lancer deux Spaces
 

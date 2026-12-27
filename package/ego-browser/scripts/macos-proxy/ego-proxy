@@ -6,6 +6,7 @@ root="$HOME/.local/share/ego-proxy"
 sdk="$root/sdk/index.js"
 service=wordeur-proxy
 data="$HOME/Library/Application Support/Wordeur/ego-proxy"
+palette="$root/Ego Palette.app"
 
 fail() { echo "ego-proxy: $*" >&2; exit 1; }
 [[ $(uname -s) = Darwin ]] || fail "This launcher requires macOS."
@@ -15,8 +16,18 @@ case "${1:-}" in
     # All examples must keep the agent on the same named service.
     sed 's/ego-browser nodejs/ego-proxy nodejs/g' "$root/sdk/ego-browser/SKILL.macos.md"
     exit 0 ;;
+  palette)
+    [[ $# = 2 ]] || fail "Usage: ego-proxy palette on|off"
+    case "$2" in
+      off)
+        touch "$root/palette.off"
+        "$palette/Contents/MacOS/EgoPalette" --stop
+        exit 0 ;;
+      on) rm -f "$root/palette.off"; command=start; shift 2 ;;
+      *) fail "Usage: ego-proxy palette on|off" ;;
+    esac ;;
   start|check|nodejs) command=$1; shift ;;
-  *) fail "Usage: ego-proxy start | skill | check | nodejs [-e script]" ;;
+  *) fail "Usage: ego-proxy start | palette on|off | skill | check | nodejs [-e script]" ;;
 esac
 if [[ $# -ne 0 && ! ( $command = nodejs && $# -eq 2 && $1 = -e ) ]]; then
   fail "Pass a script on stdin or with nodejs -e."
@@ -35,6 +46,8 @@ ready() {
   launchctl print "$domain" | awk -v endpoint="com.citrolabs.ego.lite.ego-browser.$service" \
     '$NF == endpoint { found=1 } END { exit !found }'
 }
+launch_palette=false
+if [[ $command = start ]]; then launch_palette=true; fi
 if ! ready; then
   mkdir -p "$data"
   EGO_BROWSER_STATE_DIR="$root/state" nohup "$browser" --no-first-run \
@@ -45,6 +58,24 @@ if ! ready; then
     if ready; then break; fi
   done
   ready || fail "The dedicated service did not start. Finish onboarding in its window or update ego lite, then retry."
+  launch_palette=true
+fi
+
+# Address the dedicated browser by PID even if the user's regular ego lite is running.
+# Never fall back to launching Automation by bundle ID.
+if [[ $launch_palette = true && ! -e "$root/palette.off" && -x "$palette/Contents/MacOS/EgoPalette" ]]; then
+  pid=$(ps -axww -o pid=,command= | awk -v bin="$browser" -v data="$data" -v service="$service" '
+    {
+      pid=$1
+      sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "")
+      if (index($0, bin " ") == 1 && index($0 " ", " --user-data-dir=" data " ") &&
+          index($0 " ", " --startup-ego-browser-service=" service " ")) print pid
+    }')
+  if [[ $pid =~ ^[0-9]+$ ]]; then
+    open -g "$palette" --args "$pid" || echo "ego-proxy: cannot start Ego Palette" >&2
+  else
+    echo "ego-proxy: no unique browser PID for $service, ⌘T left unchanged" >&2
+  fi
 fi
 case "$command" in
   start) echo "ego-proxy: $service ready" ;;

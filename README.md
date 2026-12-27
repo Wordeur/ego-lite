@@ -37,7 +37,8 @@ Existing tools like browser-use and agent-browser are a bridge to the browser, n
 ## One proxy per Space on macOS
 
 This fork adds `ego-proxy` to run multiple Spaces with different proxies in
-one dedicated instance. [Setup and examples in French](docs/proxy-spaces.md).
+one dedicated instance. On macOS, press `⌘T` in that instance for compact tab
+search with optional previews. [Setup and examples in French](docs/proxy-spaces.md).
 
 ## Demo
 

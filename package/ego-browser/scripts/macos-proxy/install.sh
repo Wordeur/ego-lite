@@ -33,6 +33,7 @@ if [[ ! -d "/Applications/ego lite.app" && ! -d "$HOME/Applications/ego lite.app
 fi
 
 mkdir -p "$root/sdk" "$root/skill" "$HOME/.local/bin"
+bash "$here/palette/build.sh"
 ditto "$sdk" "$root/sdk"
 install -m 600 "$here/check.mjs" "$root/check.mjs"
 install -m 600 "$here/SKILL.md" "$root/skill/SKILL.md"
