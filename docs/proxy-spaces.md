@@ -88,9 +88,14 @@ affiche le nombre de Spaces signalés par ego-lite. Les résultats sont
 regroupés par Space, dans l’ordre alphabétique, avec un en-tête par groupe.
 Recherche par nom de Space, titre ou adresse si elle est disponible.
 
-- La liste du haut sert à retrouver un Space. Pour les Spaces contrôlés par
-  l’utilisateur, ego-lite peut fournir uniquement les titres récents.
-  Appuie sur **Échap** puis **⌥S** pour choisir le Space dans ego-lite.
+- **Autres Spaces** utilise les mêmes lignes, icônes et surlignages
+  qu’**Accès direct**. Le survol, le clic et les flèches sélectionnent
+  un résultat et affichent son aperçu si cette option est activée.
+  Pour ces onglets masqués, la confirmation affiche une explication et
+  conserve la palette ouverte. L’API actuelle ne permet pas de les révéler.
+  Appuie sur **Échap** puis **⌥S** pour choisir leur Space dans ego-lite.
+  Les Spaces contrôlés par l’utilisateur peuvent fournir uniquement des
+  titres récents. La palette n’ouvre pas de copie dans un autre profil.
 - **Accès direct** regroupe les onglets que macOS peut activer par leur
   identifiant. Clique sur un onglet pour afficher sa fenêtre et le
   sélectionner. Un onglet peut figurer

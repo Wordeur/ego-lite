@@ -132,9 +132,11 @@ function observe(snapshot) {
 let everySpace = false;
 let destination = null;
 const invalidAddress = "Vérifie l’adresse et retire les identifiants.";
+const activationUnavailable =
+  "ego-lite ne permet pas d’activer cet onglet masqué. Appuie sur Échap puis ⌥S pour choisir son Space.";
 const closed = $("#closed");
-// Keep the read-only Space inventory separate from native activation keys.
-// Names and recent titles can be duplicated across different proxy profiles.
+// Native window/tab IDs and SDK Space IDs use different namespaces.
+// An inventory row can be selected without inventing an activation key.
 let canListSpaces = false;
 let scopeRequest = 0;
 let inventory = null;
@@ -145,87 +147,49 @@ const statusLine = $("#inventoryStatus");
 function showInventory(words) {
   spaceRows.replaceChildren();
   inventoryBox.hidden = !everySpace;
-  if (!everySpace) return;
+  if (!everySpace) return [];
   if (!canListSpaces) {
     statusLine.textContent =
       "Recherche limitée aux fenêtres accessibles sur ce Mac.";
-    return;
+    return [];
   }
   if (inventory === null) {
     statusLine.textContent = "Lecture des Spaces d’ego-lite…";
-    return;
+    return [];
   }
   if (!inventory) {
     statusLine.textContent =
       "Liste indisponible. Clique sur Tous les Spaces pour réessayer.";
-    return;
+    return [];
   }
 
-  const groups = [];
+  const entries = [];
   let partial = false;
   for (const space of inventory) {
-    const items = space.items.length
-      ? space.items
-      : [{ title: "Aucun titre disponible", url: "" }];
-    const group = items
-      .map((item) => describe({ ...item, space: space.name, group: space.id }))
-      .filter((tab) => words.every((word) => tab.text.includes(word)));
-    if (group.length) {
-      groups.push(group);
+    for (const [index, item] of space.items.entries()) {
+      const tab = describe({
+        ...item,
+        inventory: true,
+        identity: "space:" + space.id + ":" + index,
+        space: space.name,
+        group: space.id,
+      });
+      if (!words.every((word) => tab.text.includes(word))) continue;
+      entries.push(tab);
       partial ||= !space.complete;
     }
   }
-
   const total = inventory.length;
   const count = total + (total === 1 ? " Space" : " Spaces");
-  if (!groups.length) {
-    statusLine.textContent = total
+  statusLine.textContent = !entries.length
+    ? total
       ? count + " · Aucun titre correspondant"
-      : "Aucun Space signalé par ego-lite.";
-    return;
-  }
-  statusLine.textContent = [
-    count,
-    partial ? "Titres récents inclus" : "",
-    "Échap puis ⌥S pour changer de Space",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  // Keep every Space contiguous, including when a filter matches several.
-  let previousSpace;
-  for (const tab of groups.flat().sort(compareSpaces)) {
-    const item = document.createElement("div");
-    item.setAttribute("role", "listitem");
-    const content = document.createElement("span");
-    content.className = "copy";
-    const title = document.createElement("strong");
-    title.textContent = tab.title;
-    if (previousSpace !== tab.group) {
-      item.className = "group-start";
-      const heading = document.createElement("small");
-      heading.className = "space-heading";
-      heading.textContent = tab.space;
-      content.append(heading);
-      previousSpace = tab.group;
-    }
-    content.append(title);
-    if (tab.address) {
-      const field = document.createElement("small");
-      field.textContent = tab.address;
-      content.append(field);
-    }
-    const label = document.createElement("span");
-    label.className = "space";
-    label.textContent = tab.space;
-    label.dataset.color = String(tab.group % 4);
-    item.title = [tab.space, tab.title, tab.address]
-      .filter(Boolean)
-      .join(" · ");
-    item.append(content, label);
-    spaceRows.append(item);
-  }
-  spaceRows.scrollTop = 0;
+      : "Aucun Space signalé par ego-lite."
+    : [count, partial ? "Titres récents inclus" : "",
+       "Activation des Spaces masqués indisponible"]
+        .filter(Boolean)
+        .join(" · ");
+  return entries.sort(compareSpaces);
 }
 
 // Group by stable IDs even when two Spaces use the same display name.
@@ -324,7 +288,10 @@ function run(index) {
   if (busy) return;
   busy = true;
   const tab = matches[index];
-  if (tab?.closed) {
+  if (tab?.inventory) {
+    select(index);
+    showError(activationUnavailable);
+  } else if (tab?.closed) {
     post("reopen", { window: tab.window, url: tab.url });
   } else if (tab) {
     post("activate", { key: tab.key });
@@ -346,9 +313,10 @@ function render() {
       (everySpace || t.group === 0) && words.every((w) => t.text.includes(w)),
   );
   if (everySpace) matches = groupBySpace(matches);
-  showInventory(words);
-  const opened = matches.filter((t) => !t.closed).length;
-  const closedCount = matches.length - opened;
+  const direct = matches;
+  matches = [...showInventory(words), ...direct];
+  const opened = direct.filter((t) => !t.closed).length;
+  const closedCount = direct.length - opened;
   $("#recent").hidden = !closedCount;
   $("#closedLabel").textContent = "Fermés récemment · " + closedCount;
   closed.replaceChildren();
@@ -369,13 +337,14 @@ function render() {
     const row = $("#row").content.firstElementChild.cloneNode(true);
     row.id = "result-" + i;
     if (tab) {
-      if (everySpace && !tab.closed && previousGroup !== tab.group) {
+      const group = (tab.inventory ? "space:" : "window:") + tab.group;
+      if (everySpace && !tab.closed && previousGroup !== group) {
         row.classList.toggle("group-start", true);
         const heading = document.createElement("span");
         heading.className = "space-heading";
         heading.textContent = tab.space;
         row.prepend(heading);
-        previousGroup = tab.group;
+        previousGroup = group;
       }
       const icon = row.querySelector(".icon");
       if (tab.icon) addGlyph(icon, tab.icon);
@@ -391,7 +360,14 @@ function render() {
       row.title = [tab.title, tab.address, tab.space]
         .filter(Boolean)
         .join(" · ");
-      if (tab.closed) {
+      if (tab.inventory) {
+        row.dataset.activation = "unavailable";
+        row.setAttribute("aria-describedby", "inventoryStatus");
+        row.querySelector("kbd").textContent = "ⓘ";
+        row.title += " · Activation indisponible pour les Spaces masqués";
+        detail.textContent = tab.domain || "Activation indisponible";
+        spaceRows.append(row);
+      } else if (tab.closed) {
         row.title = "Rouvrir · " + tab.url + " · " + tab.space;
         closed.append(row);
       } else {
@@ -423,6 +399,7 @@ function render() {
   });
   tabs.scrollTop = 0;
   closed.scrollTop = 0;
+  spaceRows.scrollTop = 0;
   select(destination ? matches.length : 0);
 }
 
@@ -438,7 +415,19 @@ window.palette = {
   spaces(request, spaces) {
     if (!everySpace || request !== scopeRequest || !canListSpaces) return;
     inventory = Array.isArray(spaces) ? spaces : false;
-    showInventory(fold(query.value).split(/\s+/));
+    // A reply must not move the selection while the user is typing.
+    const current = matches[selected];
+    const webSelected = selected === matches.length;
+    render();
+    const index = matches.findIndex((tab) =>
+      current?.inventory
+        ? tab.identity === current.identity
+        : current?.closed
+          ? tab.closed && tab.window === current.window && tab.url === current.url
+          : current && !tab.inventory && !tab.closed && tab.key === current.key,
+    );
+    if (webSelected) select(matches.length);
+    else if (index >= 0) select(index);
     resize();
   },
   open(state) {
@@ -502,7 +491,9 @@ $("#clear").onclick = () => {
 };
 $("#escape").onclick = () => post("cancel");
 query.oninput = () => {
-  if ($("#error").textContent === invalidAddress) showError("");
+  if ([invalidAddress, activationUnavailable].includes($("#error").textContent)) {
+    showError("");
+  }
   render();
 };
 document.addEventListener("keydown", (event) => {

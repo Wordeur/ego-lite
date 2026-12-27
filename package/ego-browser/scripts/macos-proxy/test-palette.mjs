@@ -226,7 +226,7 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
     },
     { id: 3, name: "Mexique", complete: true, items: [tabs[6]] },
   ];
-  const entries = page.locator("#spaceRows [role=listitem]");
+  const entries = page.locator("#spaceRows [role=option]");
   const reply = (request, data) =>
     page.evaluate(
       ([id, result]) => window.palette.spaces(id, result),
@@ -249,7 +249,14 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await entries.count(), 1);
   assert.match(await entries.first().innerText(), /Café Séoul/);
   assert.equal(await results.count(), 0);
+  await entries.first().click();
+  assert.equal(await entries.first().getAttribute("aria-selected"), "true");
+  assert.match(await page.innerText("#error"), /ne permet pas/);
+  assert.equal((await messages()).at(-1).action, "listSpaces");
+  await query.press("Enter");
+  assert.equal((await messages()).at(-1).action, "listSpaces");
   await query.fill("spotify");
+  assert.equal(await page.isVisible("#error"), false);
   assert.match(await entries.first().innerText(), /Mexico City Radio/);
   await page.click("#current");
   assert.equal(await entries.count(), 0);
