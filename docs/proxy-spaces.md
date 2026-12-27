@@ -45,8 +45,12 @@ bash scripts/macos-proxy/install.sh
 
 Le script installe le lanceur dans `~/.local/bin`, le SDK du fork dans
 `~/.local/share/ego-proxy` et la compétence `ego-proxy` dans les répertoires
-de compétences de Codex, Claude Code et des agents compatibles. Il conserve
-la commande `ego-browser` habituelle. Le lanceur sélectionne le navigateur
+de compétences de Codex, Claude Code et des agents compatibles. Le skill
+`/ego-browser` est aussi installé pour utiliser cette instance dédiée.
+Les anciens skills sont sauvegardés dans `~/.local/share/ego-proxy/skill-backups`.
+Recharge les skills ou ouvre une nouvelle conversation après l’installation.
+La commande `ego-proxy skill` permet de charger le guide immédiatement.
+La commande `ego-browser` habituelle est conservée. Le lanceur sélectionne le navigateur
 avec `--ego-server-name` et charge ce SDK avec `--sdk-path`.
 
 L’installation ouvre l’instance dédiée et lance un contrôle. Si une fenêtre
@@ -80,14 +84,16 @@ de l’onglet sélectionné. Ce choix est conservé sur le Mac.
 À chaque ouverture, **Space actif** limite les résultats à la fenêtre
 au premier plan. Clique sur **Tous les Spaces** pour conserver ta saisie
 et interroger l’instance `wordeur-proxy`. Même sans texte, la palette
-affiche le nombre de Spaces signalés par ego-lite et alterne leurs
-résultats. Recherche par nom de Space, titre ou adresse si elle est disponible.
+affiche le nombre de Spaces signalés par ego-lite. Les résultats sont
+regroupés par Space, dans l’ordre alphabétique, avec un en-tête par groupe.
+Recherche par nom de Space, titre ou adresse si elle est disponible.
 
 - La liste du haut sert à retrouver un Space. Pour les Spaces contrôlés par
   l’utilisateur, ego-lite peut fournir uniquement les titres récents.
   Appuie sur **Échap** puis **⌥S** pour choisir le Space dans ego-lite.
 - **Accès direct** regroupe les onglets que macOS peut activer par leur
-  identifiant. Les autres fenêtres passent en tête. Un onglet peut figurer
+  identifiant. Clique sur un onglet pour afficher sa fenêtre et le
+  sélectionner. Un onglet peut figurer
   dans les deux listes. Un titre identique dans deux profils ne suffit
   jamais à déterminer quel onglet activer.
 - **Fermés récemment** suit le même filtre de fenêtres que **Accès direct**.

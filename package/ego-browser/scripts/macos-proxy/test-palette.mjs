@@ -155,7 +155,7 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await page.click("#clear");
   assert.equal(await results.count(), 8);
   assert.match(await results.first().innerText(), /Corée/);
-  assert.match(await results.nth(1).innerText(), /Mexique/);
+  assert.match(await results.nth(1).innerText(), /Corée/);
   await results.filter({ hasText: "Mexico City Radio" }).click();
   assert.deepEqual((await messages()).at(-1), { action: "activate", key: 6 });
   await page.evaluate(() => window.palette.error("Onglet fermé"));
@@ -242,7 +242,7 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   assert.equal(await entries.count(), 5);
   assert.deepEqual(
     (await entries.locator(".space").allTextContents()).slice(0, 3),
-    ["Tokyo", "Corée", "Mexique"],
+    ["Corée", "Mexique", "Tokyo"],
   );
   assert.equal(await results.count(), local.length);
   await query.fill("coree seoul");
@@ -279,6 +279,12 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await reply((await messages()).at(-1).request, null);
   assert.match(await page.innerText("#inventoryStatus"), /indisponible/);
   await query.press("Enter");
-  assert.deepEqual((await messages()).at(-1), { action: "activate", key: 5 });
+  assert.deepEqual((await messages()).at(-1), { action: "activate", key: 4 });
+  await open({ tabs: tabs.map((tab) => ({ ...tab, space: "Même nom" })) });
+  await page.click("#scope");
+  assert.equal(await page.locator("#tabs .space-heading").count(), 3);
+  assert.equal(await results.count(), tabs.length);
+  await results.filter({ hasText: "Mexico City Radio" }).click();
+  assert.deepEqual((await messages()).at(-1), { action: "activate", key: 6 });
   assert.deepEqual(errors, []);
 });

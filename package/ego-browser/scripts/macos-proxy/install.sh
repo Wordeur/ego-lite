@@ -39,14 +39,7 @@ install -m 600 "$here/check.mjs" "$root/check.mjs"
 install -m 600 "$here/SKILL.md" "$root/skill/SKILL.md"
 install -m 700 "$here/ego-proxy" "$launcher"
 touch "$root/.installed"
-for dir in "$HOME/.agents/skills" "$HOME/.codex/skills" "$HOME/.claude/skills"; do
-  mkdir -p "$dir"
-  if [[ ! -e "$dir/ego-proxy" && ! -L "$dir/ego-proxy" ]]; then
-    ln -s "$root/skill" "$dir/ego-proxy"
-  elif [[ $(readlink "$dir/ego-proxy" || true) != "$root/skill" ]]; then
-    echo "Preserved existing $dir/ego-proxy" >&2
-  fi
-done
-echo "Installed $launcher. Start a new agent conversation to use the ego-proxy skill."
+bash "$here/install-skills.sh"
+echo "Installed $launcher. Start a new agent conversation to use /ego-browser or /ego-proxy."
 "$launcher" start
 "$launcher" check

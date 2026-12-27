@@ -192,14 +192,23 @@ function showInventory(words) {
     .filter(Boolean)
     .join(" · ");
 
-  // A long first Space should not push the other Spaces below the fold.
-  for (const tab of interleave(groups)) {
+  // Keep every Space contiguous, including when a filter matches several.
+  let previousSpace;
+  for (const tab of groups.flat().sort(compareSpaces)) {
     const item = document.createElement("div");
     item.setAttribute("role", "listitem");
     const content = document.createElement("span");
     content.className = "copy";
     const title = document.createElement("strong");
     title.textContent = tab.title;
+    if (previousSpace !== tab.group) {
+      item.className = "group-start";
+      const heading = document.createElement("small");
+      heading.className = "space-heading";
+      heading.textContent = tab.space;
+      content.append(heading);
+      previousSpace = tab.group;
+    }
     content.append(title);
     if (tab.address) {
       const field = document.createElement("small");
@@ -219,29 +228,17 @@ function showInventory(words) {
   spaceRows.scrollTop = 0;
 }
 
-function interleave(groups) {
-  const ordered = [];
-  let pending = groups;
-  for (let i = 0; pending.length; i++) {
-    pending = pending.filter((group) => group.length > i);
-    for (const group of pending) ordered.push(group[i]);
-  }
-  return ordered;
+// Group by stable IDs even when two Spaces use the same display name.
+function compareSpaces(a, b) {
+  return (
+    fold(a.space).localeCompare(fold(b.space), "fr") ||
+    String(a.group).localeCompare(String(b.group), "en", { numeric: true })
+  );
 }
-
-function otherWindowsFirst(items) {
-  const windows = new Map();
-  const local = [];
-  const history = [];
-  for (const tab of items) {
-    if (tab.closed) history.push(tab);
-    else if (!tab.group) local.push(tab);
-    else {
-      if (!windows.has(tab.group)) windows.set(tab.group, []);
-      windows.get(tab.group).push(tab);
-    }
-  }
-  return [...interleave([...windows.values()]), ...local, ...history];
+function groupBySpace(items) {
+  const opened = items.filter((tab) => !tab.closed).sort(compareSpaces);
+  const closed = items.filter((tab) => tab.closed);
+  return [...opened, ...closed];
 }
 
 function changeScope(enabled) {
@@ -348,7 +345,7 @@ function render() {
     (t) =>
       (everySpace || t.group === 0) && words.every((w) => t.text.includes(w)),
   );
-  if (everySpace) matches = otherWindowsFirst(matches);
+  if (everySpace) matches = groupBySpace(matches);
   showInventory(words);
   const opened = matches.filter((t) => !t.closed).length;
   const closedCount = matches.length - opened;
@@ -367,10 +364,19 @@ function render() {
     : "Aucun accès direct";
   tabs.replaceChildren();
   web.replaceChildren();
+  let previousGroup;
   rows = [...matches, null].map((tab, i) => {
     const row = $("#row").content.firstElementChild.cloneNode(true);
     row.id = "result-" + i;
     if (tab) {
+      if (everySpace && !tab.closed && previousGroup !== tab.group) {
+        row.classList.toggle("group-start", true);
+        const heading = document.createElement("span");
+        heading.className = "space-heading";
+        heading.textContent = tab.space;
+        row.prepend(heading);
+        previousGroup = tab.group;
+      }
       const icon = row.querySelector(".icon");
       if (tab.icon) addGlyph(icon, tab.icon);
       else {

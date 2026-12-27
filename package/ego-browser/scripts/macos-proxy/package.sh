@@ -12,7 +12,7 @@ stage=$(mktemp -d "$out/package.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 dir="$stage/$name"
 mkdir -p "$dir/palette/prebuilt"
-cp "$here"/{install.sh,Installer.command,ego-proxy,check.mjs,SKILL.md} "$dir/"
+cp "$here"/{install.sh,Installer.command,ego-proxy,check.mjs,SKILL.md,ego-browser.SKILL.md,install-skills.sh} "$dir/"
 cp "$here"/palette/{build.sh,Info.plist,index.html,palette.css,palette.js,spaces.mjs} "$dir/palette/"
 for arch in arm64 x86_64; do
   bin="$dir/palette/prebuilt/EgoPalette-$arch"

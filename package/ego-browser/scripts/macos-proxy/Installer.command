@@ -17,6 +17,7 @@ else
   fi
   /bin/bash ./palette/build.sh
   install -m 700 ./ego-proxy "$launcher"
+  /bin/bash ./install-skills.sh
   "$launcher" palette on
 fi
 "$HOME/.local/bin/ego-proxy" version

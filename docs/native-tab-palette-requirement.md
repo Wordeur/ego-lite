@@ -33,3 +33,22 @@ Escape should leave the tab strip unchanged.
 This would replace the companion, its macOS permissions and its shortcut
 registration. The agent SDK would still require no tab enumeration across
 unclaimed Spaces, CDP polling or additional saved state.
+
+## Required activation for hidden Spaces
+
+The all-Spaces palette must group the live tabs by Space. A click or Enter
+must reveal the original Space and select its original tab in the current
+browser instance. Do this without claiming the Space, creating another tab,
+or changing its profile or proxy. The current native bindings list recent
+titles for user-owned Spaces and provide no reveal operation.
+
+Expose a read-only live tab inventory with stable Space ID and tab ID,
+plus a native `revealTab(spaceId, tabId)` operation for the browser UI.
+Return an unavailable result if the tab has closed. Keep private results
+scoped to the originating private session.
+
+The companion currently uses stable AppleScript window and tab IDs where
+available. Resolving hidden Spaces by matching titles would be ambiguous
+across profiles and add UI automation on every selection. The browser-side
+operation would remove the separate informational list, AppleScript window
+enumeration and its activation bridge.

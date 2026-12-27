@@ -9,7 +9,13 @@ metadata:
 
 # ego-browser
 
-Before any browser task, run:
+On macOS, if `$HOME/.local/share/ego-proxy/.installed` exists and
+`$HOME/.local/bin/ego-proxy` is executable, use that dedicated instance.
+Run `"$HOME/.local/bin/ego-proxy" skill` for its guide and
+`"$HOME/.local/bin/ego-proxy" nodejs` for every round, including resume and
+finish. This selects the fork's SDK and the `wordeur-proxy` service.
+
+Otherwise, before any browser task, run:
 
 ```bash
 ego-browser skill
