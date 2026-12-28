@@ -189,6 +189,36 @@ résultat local sans enregistrer le nom des Spaces, les titres ou les URL.
 | `ambiguous` ou `tab-not-found` | La liste ne permet pas de choisir un seul onglet |
 | `unconfirmed` ou `activation-failed` | Vérifie l’autorisation Automatisation et l’onglet actif |
 
+### Si « Accès non reconnu » persiste après activation
+
+Garde l’application installée pour préserver son identité de signature.
+Laisse ego-proxy et sa palette en marche. Depuis le dossier
+`package/ego-browser/scripts/macos-proxy` du dépôt, lance
+`bash repair-accessibility.sh` pour contrôler l’installation sans la modifier.
+Ce diagnostic vérifie la signature et les copies en cours d’exécution.
+Seul le processus de la palette peut confirmer son accès effectif.
+
+Si la case est cochée mais que la palette affiche toujours « Accès non
+reconnu », ferme Réglages Système et utilise cette commande dans Terminal
+avec ton compte habituel.
+
+```bash
+bash repair-accessibility.sh --reset
+```
+
+Le script arrête la palette puis utilise `tccutil` pour effacer uniquement
+la décision **Accessibilité** de `fr.wordeur.ego-palette`. Il ne réinstalle
+rien et ne peut pas accorder l’autorisation à ta place. Si macOS refuse,
+le script tente de relancer la palette et s’arrête sans élargir la portée
+de la réinitialisation.
+
+Le Finder affiche l’application à ajouter. Dans Accessibilité, clique sur
+**+**, sélectionne cette copie puis active-la. Reviens dans Terminal et
+appuie sur Entrée pour relancer la palette. Dans **⌘T → Options**, vérifie
+que « Changement de Space autorisé par macOS » apparaît. Si le message
+persiste, relève la sortie du script et de `~/.local/bin/ego-proxy switch-status`
+après un nouvel essai. Ne répète pas la réinitialisation.
+
 ### Adresses et historique
 
 La palette reconnaît les adresses HTTP et HTTPS, les domaines sans
