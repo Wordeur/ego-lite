@@ -214,6 +214,25 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await open({ preview: true, canCapture: false });
   await page.click("#gear");
   assert.equal(await page.isVisible("#pictures"), false);
+  assert.equal(await page.isVisible("#visualOption"), false);
+  await open();
+  await page.click("#gear");
+  assert.equal(await page.isChecked("#visual"), false);
+  await page.check("#visual");
+  assert.deepEqual((await messages()).at(-1), { action: "visual", enabled: true });
+  assert.equal(await page.isChecked("#capture"), false);
+  await page.evaluate(() => window.palette.visualDenied());
+  assert.equal(await page.isChecked("#visual"), false);
+  assert.match(await page.innerText("#error"), /Enregistrement/);
+  await open({ preview: true, visual: true });
+  await page.click("#gear");
+  assert.equal(await page.isChecked("#visual"), true);
+  await page.uncheck("#visual");
+  assert.deepEqual((await messages()).at(-1), {
+    action: "visual",
+    enabled: false,
+  });
+  assert.equal(await page.isChecked('[value="preview"]'), true);
   // Three Spaces in the service, just one window exposed by AppleScript.
   const local = tabs.filter((tab) => tab.group === 0);
   const spaces = [

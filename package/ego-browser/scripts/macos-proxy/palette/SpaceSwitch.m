@@ -1,4 +1,5 @@
 #import "SpaceSwitch.h"
+#import "SpaceVision.h"
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 
@@ -74,17 +75,18 @@ static NSDictionary *cards(pid_t pid, NSSet *names) {
     return found;
 }
 
-void ShowSpaceOverview(pid_t pid, NSString *name, NSSet<NSString *> *names,
-                       BOOL (^current)(void), void (^completion)(BOOL)) {
-    // Limit discovery to the foreground instance and to newly visible controls.
-    // Avoid clicking by position or blindly cycling through proxy profiles.
+void ShowSpaceOverview(pid_t pid, CGWindowID windowID, NSString *name, NSSet<NSString *> *names,
+                       BOOL visual, BOOL (^current)(void), void (^completion)(NSString *)) {
+    // When the user explicitly opts in, use the rendered captions instead of
+    // AXPress. The native overview may not expose actionable card controls.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSDictionary *before = cards(pid, names);
+        NSDictionary *before = visual ? nil : cards(pid, names);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!current()) return;
             CGEventRef down = CGEventCreateKeyboardEvent(NULL, kVK_ANSI_S, true);
             CGEventRef up = CGEventCreateKeyboardEvent(NULL, kVK_ANSI_S, false);
-            if (down && up) {
+            BOOL sent = down && up;
+            if (sent) {
                 CGEventSetFlags(down, kCGEventFlagMaskAlternate);
                 CGEventSetFlags(up, kCGEventFlagMaskAlternate);
                 CGEventPostToPid(pid, down);
@@ -92,11 +94,34 @@ void ShowSpaceOverview(pid_t pid, NSString *name, NSSet<NSString *> *names,
             }
             if (down) CFRelease(down);
             if (up) CFRelease(up);
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 450 * NSEC_PER_MSEC),
+            if (!sent) { completion(@"shortcut-failed"); return; }
+            if (!name.length) { completion(@"manual-name"); return; }
+            NSTimeInterval opened = NSProcessInfo.processInfo.systemUptime;
+            // Do not click after the user has already acted in the overview.
+            BOOL (^pending)(void) = ^BOOL{
+                if (!current()) return NO;
+                NSTimeInterval age = NSProcessInfo.processInfo.systemUptime - opened;
+                CGEventSourceStateID state = kCGEventSourceStateCombinedSessionState;
+                if (age > 8 || CGEventSourceSecondsSinceLastEventType(state, kCGEventLeftMouseDown) < age ||
+                    CGEventSourceSecondsSinceLastEventType(state, kCGEventRightMouseDown) < age ||
+                    CGEventSourceSecondsSinceLastEventType(state, kCGEventScrollWheel) < age ||
+                    CGEventSourceSecondsSinceLastEventType(state, kCGEventKeyDown) < age - 0.1) {
+                    completion(@"choose-space");
+                    return NO;
+                }
+                return YES;
+            };
+            if (visual) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 650 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                    if (pending()) FindSpacePreview(pid, windowID, name, pending, completion);
+                });
+                return;
+            }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 650 * NSEC_PER_MSEC),
                            dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
                 NSDictionary *after = cards(pid, names);
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (!current()) return;
+                    if (!pending()) return;
                     // Require two distinct known Space controls to identify the overview.
                     NSMutableSet *controls = [NSMutableSet set];
                     for (NSString *key in after) {
@@ -110,7 +135,8 @@ void ShowSpaceOverview(pid_t pid, NSString *name, NSSet<NSString *> *names,
                         if (![key isEqual:name] && [matches intersectsSet:after[key]]) unique = NO;
                     }
                     AXUIElementRef card = (__bridge AXUIElementRef)matches.anyObject;
-                    completion(unique && AXUIElementPerformAction(card, kAXPressAction) == kAXErrorSuccess);
+                    BOOL pressed = unique && AXUIElementPerformAction(card, kAXPressAction) == kAXErrorSuccess;
+                    completion(pressed ? @"card-pressed" : @"choose-space");
                 });
             });
         });

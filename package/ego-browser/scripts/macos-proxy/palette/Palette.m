@@ -4,6 +4,7 @@
 #import "SpaceSwitch.h"
 #import "Thumbnail.h"
 
+static NSString *const visionPref = @"FindSpaceVisually";
 static NSString *const previewPref = @"ShowPreview";
 static NSString *const capturePref = @"RememberWindowThumbnails";
 static NSUserDefaults *settings(void) { return NSUserDefaults.standardUserDefaults; }
@@ -250,7 +251,7 @@ static NSArray *cacheKey(NSDictionary *tab) {
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:_web];
     NSDictionary *state = @{@"tabs":rows, @"preview":@(preview), @"capture":@(capture),
-        @"canCapture":@(available), @"trackable":@(_browser.trackable),
+        @"visual":@([settings() boolForKey:visionPref]), @"canCapture":@(available), @"trackable":@(_browser.trackable),
         @"canListSpaces":@(_browser.canListSpaces), @"error":_browser.failure ?: @""};
     [self send:@"window.palette.open(state)" arguments:@{@"state":state}];
     if (capture) [self rememberFrontTab];
@@ -385,14 +386,19 @@ static void switchStatus(NSString *status) {
     BOOL (^current)(void) = ^BOOL{
         return self->_switchID == token && self->_switching && self.isTargetActive && !self->_panel.visible;
     };
+    __block NSString *outcome = @"overview-timeout";
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!current()) return;
         self->_switching = NO;
-        switchStatus(@"no-confirmed-switch");
+        switchStatus(outcome);
     });
-    ShowSpaceOverview(_target.processIdentifier, manual ? @"" : name, names, current, ^(BOOL pressed) {
+    BOOL visual = [settings() boolForKey:visionPref];
+    ShowSpaceOverview(_target.processIdentifier, _windowID, manual ? @"" : name, names, visual, current,
+                      ^(NSString *status) {
         if (!current()) return;
-        switchStatus(pressed ? @"card-pressed" : @"choose-space");
+        BOOL pressed = [status isEqual:@"card-pressed"] || [status isEqual:@"card-clicked"];
+        outcome = pressed ? @"no-confirmed-switch" : status;
+        switchStatus(status);
         [NSTimer scheduledTimerWithTimeInterval:0.35 repeats:YES block:^(NSTimer *timer) {
             if (!current() || NSProcessInfo.processInfo.systemUptime - start > 12) {
                 [timer invalidate];
@@ -410,10 +416,12 @@ static void switchStatus(NSString *status) {
                 match = tab;
             }
             if (!changed || !self->_browser.frontTab) return;
+            // The browser may publish a transitional window before all its tabs.
+            if (!match) { outcome = @"tab-not-found"; return; }
             [timer invalidate];
             self->_switching = NO;
-            if (!match || ambiguous || occurrences != 1) {
-                switchStatus(ambiguous || occurrences != 1 ? @"ambiguous" : @"tab-not-found");
+            if (ambiguous || occurrences != 1) {
+                switchStatus(@"ambiguous");
                 return;
             }
             // Only choose a tab from the newly frontmost window. Resolve its
@@ -442,6 +450,13 @@ static void switchStatus(NSString *status) {
         [self cancelInventory];
     } else if ([action isEqual:@"cancel"]) {
         [self dismiss];
+    } else if ([action isEqual:@"visual"]) {
+        BOOL enabled = [body[@"enabled"] boolValue];
+        if (enabled && !CGPreflightScreenCaptureAccess()) {
+            enabled = CGRequestScreenCaptureAccess();
+            if (!enabled) [self send:@"window.palette.visualDenied()" arguments:@{}];
+        }
+        [settings() setBool:enabled forKey:visionPref];
     } else if ([action isEqual:@"settings"]) {
         BOOL preview = [body[@"preview"] boolValue];
         BOOL capture = preview && [body[@"capture"] boolValue];

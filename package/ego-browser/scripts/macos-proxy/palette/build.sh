@@ -5,7 +5,7 @@ umask 077
 cd "$(dirname "$0")"
 compile() {
   xcrun clang -O2 -Wall -arch "$1" -fobjc-arc -mmacosx-version-min=13.0 \
-    Palette.m Browser.m Thumbnail.m SpaceSwitch.m -framework ApplicationServices -framework Cocoa -framework Carbon \
+    Palette.m Browser.m Thumbnail.m SpaceSwitch.m SpaceVision.m -framework Vision -framework ApplicationServices -framework Cocoa -framework Carbon \
     -framework WebKit -framework ScriptingBridge -framework ScreenCaptureKit \
     -framework QuartzCore -framework CoreGraphics -o "$2"
 }

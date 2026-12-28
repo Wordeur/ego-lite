@@ -115,9 +115,28 @@ réessaie. Le raccourci **⌥S** doit ouvrir la vue d’ensemble dans ego-lite.
 La palette l’envoie uniquement à l’instance dédiée au premier plan.
 
 Si macOS expose au moins deux cartes identifiables, la palette tente de
-sélectionner celle qui porte le nom exact du Space. Si la vue reste ouverte,
-clique toi-même sur la carte souhaitée dans les 12 secondes suivant le clic
-initial. La palette vérifie alors les onglets de la nouvelle fenêtre au
+sélectionner celle qui porte le nom exact du Space.
+
+**Si la vue des cartes reste ouverte**, à partir de macOS 14, ouvre
+**⌘T → Options → Repérer les Spaces à l’écran**. Autorise Ego Palette dans
+Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran
+et de l’audio système. Si macOS demande de relancer le module, utilise
+`~/.local/bin/ego-proxy palette off` puis `~/.local/bin/ego-proxy palette on`.
+Vérifie que la case reste cochée. Cette option fonctionne aussi en mode compact.
+
+Ce mode utilise Apple Vision en local pour chercher le nom exact sous une
+vignette. Il remplace la tentative de sélection par Accessibilité, qui reste
+nécessaire pour envoyer le raccourci et le clic. La palette traite jusqu’à
+deux captures de la fenêtre d’ego-proxy, uniquement sur demande de changement
+de Space. Les captures peuvent inclure les aperçus des pages. Elles ne sont
+ni sauvegardées ni transmises. La sélection exige un compteur de Spaces en
+haut de la fenêtre et un nom unique, visible et stable. Les noms tronqués,
+les cartes hors écran et certaines langues peuvent empêcher la détection.
+Une mauvaise reconnaissance peut aussi afficher un autre Space.
+
+Si la sélection automatique échoue, clique toi-même sur la carte souhaitée
+dans les 12 secondes suivant le clic initial. La palette vérifie alors
+les onglets de la nouvelle fenêtre au
 premier plan par Automatisation. Elle cherche le titre exact et, si elle la
 connaît, l’adresse exacte. Les doublons, les onglets renommés et les résultats
 périmés peuvent empêcher la sélection. Revenir à **⌘T** ou changer
@@ -135,8 +154,15 @@ résultat local sans enregistrer le nom des Spaces, les titres ou les URL.
 | --- | --- |
 | `automatic` ou `assisted` | L’onglet actif a été vérifié après le choix automatique ou manuel de la carte |
 | `accessibility-required` | Autorise Ego Palette dans Accessibilité puis réessaie |
-| `choose-space` | Choisis la carte dans la vue d’ensemble |
-| `no-confirmed-switch` | Aucun changement confirmé dans le délai. Vérifie le raccourci ⌥S |
+| `choose-space` | Choisis la carte ou active la reconnaissance visuelle pour la prochaine tentative |
+| `manual-name` | Le nom est absent ou dupliqué. Renomme le Space dans ego-lite |
+| `vision-permission` | Autorise l’enregistrement de l’écran pour Ego Palette |
+| `vision-no-overview` | Le compteur de Spaces n’a pas été reconnu |
+| `vision-no-label` ou `vision-ambiguous` | Le nom ne correspond pas à une seule légende lisible |
+| `vision-window`, `vision-unstable` ou `vision-surface` | La fenêtre ou la cible du clic n’a pas pu être vérifiée |
+| `vision-capture-failed` ou `vision-error` | La capture, la reconnaissance ou la préparation du clic a échoué |
+| `overview-timeout` ou `shortcut-failed` | Le sélecteur n’a pas pu être traité dans le délai |
+| `no-confirmed-switch` | La palette a tenté de sélectionner la carte sans observer de changement des onglets |
 | `ambiguous` ou `tab-not-found` | La liste ne permet pas de choisir un seul onglet |
 | `unconfirmed` ou `activation-failed` | Vérifie l’autorisation Automatisation et l’onglet actif |
 

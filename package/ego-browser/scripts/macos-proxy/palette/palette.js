@@ -445,6 +445,8 @@ window.palette = {
     all = [...state.tabs, ...history].map(describe);
     query.value = "";
     canCapture = state.canCapture;
+    $("#visualOption").hidden = !canCapture;
+    $("#visual").checked = canCapture && Boolean(state.visual);
     showError(state.error || "");
     showOptions(false);
     setMode(Boolean(state.preview), state.capture, canCapture);
@@ -459,6 +461,12 @@ window.palette = {
     if (tab && tab === matches[selected]) showPreview();
   },
   error: showError,
+  visualDenied() {
+    $("#visual").checked = false;
+    showError(
+      "Autorise Ego Palette dans Enregistrement de l’écran, relance la palette et réactive cette option.",
+    );
+  },
   captureDenied() {
     $("#capture").checked = false;
     showError(
@@ -483,7 +491,11 @@ $("#gear").onclick = () => {
   if (options.hidden) query.focus();
   else $('input[name="mode"]:checked').focus();
 };
-options.onchange = () => {
+options.onchange = (event) => {
+  if (event.target === $("#visual")) {
+    post("visual", { enabled: event.target.checked });
+    return;
+  }
   setMode(
     $('input[value="preview"]').checked,
     $("#capture").checked,

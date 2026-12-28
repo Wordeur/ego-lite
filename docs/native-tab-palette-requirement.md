@@ -19,6 +19,11 @@ The companion now attempts to press a uniquely named card in the
 macOS accessibility tree after opening the overview. This depends on
 shortcut settings, exposed controls and Automation permission. It can
 require manual selection and cannot disambiguate identical tabs.
+On macOS 14 or later the user may opt into local Vision recognition of
+visible captions when the accessibility tree lacks actionable cards.
+This adds screen recording permission, up to two window captures and a
+layout-dependent click. A supported browser operation would remove these
+dependencies and cover off-screen, truncated and duplicate Space names.
 
 Please provide a browser-side New Tab action with a compact default and
 a persistent preview option. Populate it in the browser UI from a single
