@@ -1,6 +1,7 @@
 #import <Carbon/Carbon.h>
 #import <WebKit/WebKit.h>
 #import "Browser.h"
+#import "SpaceSwitch.h"
 #import "Thumbnail.h"
 
 static NSString *const previewPref = @"ShowPreview";
@@ -48,6 +49,10 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
     NSArray *_tabs, *_lastObservation;
     NSTimer *_historyTimer;
     NSTask *_inventory;
+    NSArray *_spaces;
+    NSNumber *_spaceRequest;
+    NSUInteger _switchID;
+    BOOL _switching;
     NSCache *_images;
     BOOL _loaded, _warned;
 }
@@ -97,6 +102,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 }
 
 - (void)stop:(NSNotification *)note {
+    [self cancelSwitch];
     [self cancelInventory];
     [_historyTimer invalidate];
     if (_shortcut) UnregisterEventHotKey(_shortcut);
@@ -112,6 +118,7 @@ static OSStatus hotkey(EventHandlerCallRef handler, EventRef event, void *target
 - (void)updateShortcut:(NSNotification *)note {
     if (_target.terminated) { [self stop:nil]; return; }
     if (!_loaded || !self.isTargetActive) {
+        [self cancelSwitch];
         if (_shortcut) UnregisterEventHotKey(_shortcut);
         _shortcut = NULL;
         [self dismiss];
@@ -206,7 +213,7 @@ static NSArray *cacheKey(NSDictionary *tab) {
 // while this browser is frontmost, after the first successful palette use.
 // Never refresh the original window or action keys under a visible panel.
 - (void)observeChanges:(NSTimer *)timer {
-    if (!_loaded || _panel.visible || _tabs || !self.isTargetActive || _browser.failure) return;
+    if (_switching || !_loaded || _panel.visible || _tabs || !self.isTargetActive || _browser.failure) return;
     NSArray *tabs = [_browser readTabsForHistory:YES];
     if (!_browser.trackable || !tabs.count || [_lastObservation isEqual:tabs]) return;
     _lastObservation = tabs;
@@ -214,6 +221,7 @@ static NSArray *cacheKey(NSDictionary *tab) {
 }
 
 - (void)toggle {
+    [self cancelSwitch];
     if (_panel.visible) { [self dismiss]; return; }
     if (!self.isTargetActive || !_loaded) return;
     [self locateWindow];
@@ -251,12 +259,16 @@ static NSArray *cacheKey(NSDictionary *tab) {
 // AppleScript enumerates windows, not the Spaces hosted inside one window.
 // Query only the named browser, on demand, and discard late replies.
 - (void)cancelInventory {
+    _spaces = nil;
+    _spaceRequest = nil;
     NSTask *task = _inventory;
     _inventory = nil;
     if (task.running) [task terminate];
 }
 
 - (void)completeInventory:(NSNumber *)request spaces:(NSArray *)spaces {
+    _spaces = spaces;
+    _spaceRequest = request;
     [self send:@"window.palette.spaces(request,spaces)"
       arguments:@{@"request":request, @"spaces":spaces ?: NSNull.null}];
 }
@@ -312,6 +324,112 @@ static NSArray *cacheKey(NSDictionary *tab) {
     });
 }
 
+// Only store the outcome. Never persist URLs, names or tab identities.
+static void switchStatus(NSString *status) {
+    [settings() setObject:status forKey:@"LastSpaceSwitch"];
+}
+
+- (void)cancelSwitch {
+    if (_switching) switchStatus(@"cancelled");
+    _switching = NO;
+    ++_switchID;
+}
+
+- (void)reveal:(NSDictionary *)body {
+    if (!_browser.canListSpaces || ![_spaceRequest isEqual:body[@"request"]] ||
+        ![body[@"item"] isKindOfClass:NSNumber.class]) {
+        [self fail:@"Actualise la liste des Spaces."];
+        return;
+    }
+    NSDictionary *space = nil;
+    NSMutableSet *names = [NSMutableSet set];
+    for (NSDictionary *entry in _spaces) {
+        if ([entry[@"id"] isEqual:body[@"spaceID"]]) space = entry;
+        if (![entry[@"manual"] boolValue]) [names addObject:entry[@"name"]];
+    }
+    NSArray *items = space[@"items"];
+    NSUInteger index = [body[@"item"] unsignedIntegerValue];
+    if (index >= items.count) { [self fail:@"Actualise la liste des Spaces."]; return; }
+    NSDictionary *item = items[index];
+    NSString *url = item[@"url"], *title = item[@"title"];
+    NSString *name = space[@"name"];
+    BOOL manual = [space[@"manual"] boolValue];
+    // Title-only entries in a manual switch need corroboration. Duplicate
+    // names or repeated targets must not silently resolve to another profile.
+    NSUInteger occurrences = 0;
+    for (NSDictionary *entry in _spaces) {
+        for (NSDictionary *other in entry[@"items"]) {
+            if ([other[@"title"] isEqual:title] &&
+                (!url.length || ![other[@"url"] length] || [other[@"url"] isEqual:url])) ++occurrences;
+        }
+    }
+    // Take a fresh baseline in case the agent changed tabs while the
+    // palette was open. A new tab in the same Space isn't a Space switch.
+    NSArray *previous = [_browser readTabsForHistory:NO];
+    if (!_browser.trackable || !_browser.frontTab || !self.isTargetActive) {
+        [self fail:@"La fenêtre a changé. Rouvre la palette."];
+        return;
+    }
+    NSMutableSet *oldTabIDs = [NSMutableSet set];
+    for (NSDictionary *tab in previous)
+        if ([tab[@"group"] integerValue] == 0) [oldTabIDs addObject:tab[@"tab"]];
+    [self dismiss];
+    if (!SpaceAccessGranted()) {
+        switchStatus(@"accessibility-required");
+        return;
+    }
+    NSUInteger token = ++_switchID;
+    _switching = YES;
+    switchStatus(@"opening-overview");
+    NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+    BOOL (^current)(void) = ^BOOL{
+        return self->_switchID == token && self->_switching && self.isTargetActive && !self->_panel.visible;
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!current()) return;
+        self->_switching = NO;
+        switchStatus(@"no-confirmed-switch");
+    });
+    ShowSpaceOverview(_target.processIdentifier, manual ? @"" : name, names, current, ^(BOOL pressed) {
+        if (!current()) return;
+        switchStatus(pressed ? @"card-pressed" : @"choose-space");
+        [NSTimer scheduledTimerWithTimeInterval:0.35 repeats:YES block:^(NSTimer *timer) {
+            if (!current() || NSProcessInfo.processInfo.systemUptime - start > 12) {
+                [timer invalidate];
+                return;
+            }
+            NSArray *snapshot = [self->_browser readTabsForHistory:NO];
+            if (!self->_browser.trackable || !current()) return;
+            NSDictionary *match = nil;
+            BOOL changed = YES, ambiguous = NO;
+            for (NSDictionary *tab in snapshot) {
+                if ([tab[@"group"] integerValue] != 0) continue;
+                if ([oldTabIDs containsObject:tab[@"tab"]]) { changed = NO; break; }
+                if (![tab[@"title"] isEqual:title] || (url.length && ![tab[@"url"] isEqual:url])) continue;
+                if (match) ambiguous = YES;
+                match = tab;
+            }
+            if (!changed || !self->_browser.frontTab) return;
+            [timer invalidate];
+            self->_switching = NO;
+            if (!match || ambiguous || occurrences != 1) {
+                switchStatus(ambiguous || occurrences != 1 ? @"ambiguous" : @"tab-not-found");
+                return;
+            }
+            // Only choose a tab from the newly frontmost window. Resolve its
+            // AppleScript ID again and verify the actual selection afterwards.
+            if (!self.isTargetActive || ![self->_browser activate:match]) {
+                switchStatus(@"activation-failed");
+                return;
+            }
+            [self->_browser readTabsForHistory:NO];
+            NSDictionary *front = self->_browser.frontTab;
+            BOOL verified = [front[@"window"] isEqual:match[@"window"]] && [front[@"tab"] isEqual:match[@"tab"]];
+            switchStatus(verified ? (pressed ? @"automatic" : @"assisted") : @"unconfirmed");
+        }];
+    });
+}
+
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
     if (!_panel.visible || !message.frameInfo.mainFrame || ![message.body isKindOfClass:NSDictionary.class]) return;
     NSDictionary *body = message.body;
@@ -335,6 +453,8 @@ static NSArray *cacheKey(NSDictionary *tab) {
         [settings() setBool:capture forKey:capturePref];
         if (capture) [self rememberFrontTab];
         else [_images removeAllObjects];
+    } else if ([action isEqual:@"reveal"] && self.isTargetActive && _tabs) {
+        [self reveal:body];
     } else if (self.isTargetActive && _tabs) {
         BOOL ok = NO;
         if ([action isEqual:@"activate"] && [body[@"key"] isKindOfClass:NSNumber.class]) {

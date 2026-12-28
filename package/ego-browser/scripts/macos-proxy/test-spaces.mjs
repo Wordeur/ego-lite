@@ -54,6 +54,7 @@ test("read hidden Spaces without claiming user or private tabs", async () => {
   assert.deepEqual(result[0], {
     id: 1,
     name: "Notes · #1",
+    manual: true,
     complete: false,
     items: [
       { title: "Plan", url: "" },
@@ -63,6 +64,7 @@ test("read hidden Spaces without claiming user or private tabs", async () => {
   assert.deepEqual(result[1], {
     id: 2,
     name: "Notes · #2",
+    manual: true,
     complete: true,
     items: [{ title: "Live", url: "https://example.org" }],
   });

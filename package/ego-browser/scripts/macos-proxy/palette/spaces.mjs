@@ -39,6 +39,7 @@ for (const space of taskSpaces) {
   spaces.push({
     id: space.id,
     name: String(space.name || space.taskId || "Space " + space.id),
+    ...(!space.name ? { manual: true } : {}),
     complete,
     items: items.filter((item) => item.title || item.url),
   });
@@ -52,6 +53,9 @@ for (const { name } of spaces) {
   names.add(name);
 }
 for (const space of spaces) {
-  if (duplicates.has(space.name)) space.name += " · #" + space.id;
+  if (duplicates.has(space.name)) {
+    space.manual = true;
+    space.name += " · #" + space.id;
+  }
 }
 console.log("EGO_PALETTE_SPACES=" + JSON.stringify(spaces));

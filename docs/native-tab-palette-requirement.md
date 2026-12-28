@@ -15,8 +15,10 @@ every four seconds. This can miss short-lived tabs. An optional preview
 can remember the foreground window, subject to screen capture permission.
 On request the companion also lists Spaces in the named instance. It
 reads tabs for agent-owned Spaces and recent titles for the others.
-These search results are informational. Neither window order nor title
-matching can identify a hidden Space and reveal the correct tab.
+The companion now attempts to press a uniquely named card in the
+macOS accessibility tree after opening the overview. This depends on
+shortcut settings, exposed controls and Automation permission. It can
+require manual selection and cannot disambiguate identical tabs.
 
 Please provide a browser-side New Tab action with a compact default and
 a persistent preview option. Populate it in the browser UI from a single
@@ -50,5 +52,5 @@ scoped to the originating private session.
 The companion currently uses stable AppleScript window and tab IDs where
 available. Resolving hidden Spaces by matching titles would be ambiguous
 across profiles and add UI automation on every selection. The browser-side
-operation would remove the separate informational list, AppleScript window
-enumeration and its activation bridge.
+operation would remove the overview shortcut, macOS Accessibility tree
+traversal, tab snapshot polling and AppleScript activation bridge.

@@ -168,6 +168,7 @@ function showInventory(words) {
       const tab = describe({
         ...item,
         inventory: true,
+        item: index,
         identity: "space:" + space.id + ":" + index,
         space: space.name,
         group: space.id,
@@ -183,8 +184,11 @@ function showInventory(words) {
     ? total
       ? count + " · Aucun titre correspondant"
       : "Aucun Space signalé par ego-lite."
-    : [count, partial ? "Titres récents inclus" : "",
-       "Activation des Spaces masqués indisponible"]
+    : [
+        count,
+        partial ? "Titres récents inclus" : "",
+        "Sélection via le sélecteur de Spaces",
+      ]
         .filter(Boolean)
         .join(" · ");
   return entries.sort(compareSpaces);
@@ -268,7 +272,11 @@ function showPreview() {
   $("#name").textContent = tab ? tab.title : q || "Nouvel onglet";
   $("#address").textContent = tab?.closed
     ? tab.url
-    : tab?.address || (q ? "google.com" : "");
+    : tab
+      ? tab.address
+      : q
+        ? "google.com"
+        : "";
   $("#source").textContent = tab?.space || "Dans le Space actif";
 }
 
@@ -288,8 +296,11 @@ function run(index) {
   const tab = matches[index];
   if (tab?.inventory) {
     select(index);
-    // Selection is available even while native reveal is unsupported.
-    busy = false;
+    post("reveal", {
+      request: scopeRequest,
+      spaceID: tab.group,
+      item: tab.item,
+    });
   } else if (tab?.closed) {
     post("reopen", { window: tab.window, url: tab.url });
   } else if (tab) {
@@ -361,11 +372,8 @@ function render() {
         .filter(Boolean)
         .join(" · ");
       if (tab.inventory) {
-        row.dataset.activation = "unavailable";
         row.setAttribute("aria-describedby", "inventoryStatus");
-        row.querySelector("kbd").textContent = "ⓘ";
-        row.title += " · Activation indisponible pour les Spaces masqués";
-        detail.textContent = tab.domain || "Activation indisponible";
+        row.title += " · Afficher dans ce Space";
         spaceRows.append(row);
       } else if (tab.closed) {
         row.title = "Rouvrir · " + tab.url + " · " + tab.space;
@@ -423,7 +431,9 @@ window.palette = {
       current?.inventory
         ? tab.identity === current.identity
         : current?.closed
-          ? tab.closed && tab.window === current.window && tab.url === current.url
+          ? tab.closed &&
+            tab.window === current.window &&
+            tab.url === current.url
           : current && !tab.inventory && !tab.closed && tab.key === current.key,
     );
     if (webSelected) select(matches.length);

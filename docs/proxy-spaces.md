@@ -87,16 +87,10 @@ et interroger l’instance `wordeur-proxy`. Même sans texte, les résultats
 sont regroupés par Space, dans l’ordre alphabétique, avec un en-tête par groupe.
 Recherche par nom de Space, titre ou adresse si elle est disponible.
 
-- Les résultats des Spaces utilisent les mêmes lignes, icônes et
-  surlignages qu’**Accès direct**. Leurs titres de groupe sont placés
-  au-dessus des onglets et restent en dehors des zones sélectionnables.
-  Le bloc informatif « Autres Spaces » est supprimé.
-  Le survol, le clic et les flèches sélectionnent un résultat et affichent
-  son aperçu si cette option est activée. La confirmation d’un onglet masqué
-  conserve la sélection sans afficher d’alerte. L’API actuelle ne permet
-  toujours pas de le révéler. Appuie sur **Échap** puis **⌥S** pour choisir
-  son Space dans ego-lite. Les Spaces contrôlés par l’utilisateur peuvent
-  fournir uniquement des titres récents.
+- Clique sur un résultat ou appuie sur **Entrée** pour retrouver son
+  onglet. Les titres de groupe restent hors de la zone sélectionnable.
+  Pour les Spaces sous contrôle utilisateur, ego-lite peut fournir
+  uniquement des titres récents.
 - **Accès direct** regroupe les onglets que macOS peut activer par leur
   identifiant. Clique sur un onglet pour afficher sa fenêtre et le
   sélectionner. Un onglet peut figurer
@@ -112,6 +106,41 @@ Recherche par nom de Space, titre ou adresse si elle est disponible.
 | Entrée ou clic | Exécuter l’action sélectionnée puis fermer la palette |
 | ⌘ Entrée | Ouvrir directement une adresse ou rechercher le texte libre sur Google |
 | Échap | Annuler sans ouvrir d’onglet |
+
+### Changer de Space sur Mac (expérimental)
+
+Lors du premier clic sur un résultat d’un autre Space, autorise **Ego Palette**
+dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis
+réessaie. Le raccourci **⌥S** doit ouvrir la vue d’ensemble dans ego-lite.
+La palette l’envoie uniquement à l’instance dédiée au premier plan.
+
+Si macOS expose au moins deux cartes identifiables, la palette tente de
+sélectionner celle qui porte le nom exact du Space. Si la vue reste ouverte,
+clique toi-même sur la carte souhaitée dans les 12 secondes suivant le clic
+initial. La palette vérifie alors les onglets de la nouvelle fenêtre au
+premier plan par Automatisation. Elle cherche le titre exact et, si elle la
+connaît, l’adresse exacte. Les doublons, les onglets renommés et les résultats
+périmés peuvent empêcher la sélection. Revenir à **⌘T** ou changer
+d’application annule l’attente.
+
+Pour tester, donne des noms différents à deux Spaces et choisis un onglet
+au titre unique dans le second. Depuis le premier, lance **⌘T**, clique sur
+**Tous les Spaces**, puis sélectionne l’onglet à retrouver. Vérifie que le
+Space attendu apparaît et que l’onglet d’origine est actif.
+
+La commande `~/.local/bin/ego-proxy switch-status` indique le dernier
+résultat local sans enregistrer le nom des Spaces, les titres ou les URL.
+
+| Résultat | Signification |
+| --- | --- |
+| `automatic` ou `assisted` | L’onglet actif a été vérifié après le choix automatique ou manuel de la carte |
+| `accessibility-required` | Autorise Ego Palette dans Accessibilité puis réessaie |
+| `choose-space` | Choisis la carte dans la vue d’ensemble |
+| `no-confirmed-switch` | Aucun changement confirmé dans le délai. Vérifie le raccourci ⌥S |
+| `ambiguous` ou `tab-not-found` | La liste ne permet pas de choisir un seul onglet |
+| `unconfirmed` ou `activation-failed` | Vérifie l’autorisation Automatisation et l’onglet actif |
+
+### Adresses et historique
 
 La palette reconnaît les adresses HTTP et HTTPS, les domaines sans
 préfixe, les adresses IP et `localhost`. Par exemple, `example.org/a?q=1`

@@ -252,9 +252,18 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   await entries.first().click();
   assert.equal(await entries.first().getAttribute("aria-selected"), "true");
   assert.equal(await page.isVisible("#error"), false);
-  assert.equal((await messages()).at(-1).action, "listSpaces");
+  assert.deepEqual((await messages()).at(-1), {
+    action: "reveal",
+    request: lookup.request,
+    spaceID: 2,
+    item: 0,
+  });
   await query.press("Enter");
-  assert.equal((await messages()).at(-1).action, "listSpaces");
+  assert.equal((await messages()).length, 2);
+  await page.evaluate(() =>
+    window.palette.error("Actualise la liste des Spaces."),
+  );
+  await page.evaluate(() => window.palette.error(""));
   await query.fill("spotify");
   assert.equal(await page.isVisible("#error"), false);
   assert.match(await entries.first().innerText(), /Mexico City Radio/);
@@ -299,9 +308,25 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
     await page.getAttribute("#inventoryStatus", "class"),
     "visually-hidden",
   );
-  assert.equal(
-    await page.locator(".space-heading[tabindex]").count(),
-    0,
-  );
+  assert.equal(await page.locator(".space-heading[tabindex]").count(), 0);
+  // The keyboard must use the original item index even after filtering and
+  // sorting, even if a different profile has an identically titled tab.
+  await open({ canListSpaces: true, preview: true });
+  await page.click("#scope");
+  const latest = (await messages()).at(-1);
+  await reply(latest.request, [
+    { id: 21, name: "Tokyo", complete: true, items: [tabs[6], tabs[1]] },
+    { id: 18, name: "Berlin", complete: true, items: [tabs[1]] },
+  ]);
+  await query.fill("Tokyo notion");
+  assert.equal(await entries.count(), 2);
+  await query.press("ArrowDown");
+  await query.press("Enter");
+  assert.deepEqual((await messages()).at(-1), {
+    action: "reveal",
+    request: latest.request,
+    spaceID: 21,
+    item: 1,
+  });
   assert.deepEqual(errors, []);
 });
