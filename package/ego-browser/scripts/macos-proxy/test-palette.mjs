@@ -279,6 +279,25 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
   });
   await query.press("Enter");
   assert.equal((await messages()).length, 2);
+  // Denial must preserve the selection and release the busy state. A retry
+  // never opens Settings or Finder on behalf of the user.
+  await page.evaluate(() => window.palette.accessBlocked("accessibility-required"));
+  assert.equal(await page.isVisible("#accessHelp"), true);
+  assert.match(await page.innerText("#accessStatus"), /non reconnu/);
+  assert.equal(await query.inputValue(), "coree seoul");
+  assert.equal((await messages()).length, 2);
+  await query.press("Enter");
+  assert.deepEqual((await messages()).at(-1), (await messages())[1]);
+  await page.evaluate(() => window.palette.accessBlocked("event-access-required"));
+  assert.match(await page.innerText("#accessStatus"), /clics/);
+  assert.equal((await messages()).length, 3);
+  await page.click("#openAccessibility");
+  await page.click("#showPalette");
+  assert.deepEqual((await messages()).slice(-2), [
+    { action: "openAccessibility" },
+    { action: "showPalette" },
+  ]);
+  await page.click("#gear");
   await page.evaluate(() =>
     window.palette.error("Actualise la liste des Spaces."),
   );
@@ -347,5 +366,13 @@ test("the palette sends only explicit choices to the macOS host", async (t) => {
     spaceID: 21,
     item: 1,
   });
+  await open({ accessIssue: "accessibility-required" });
+  await page.click("#gear");
+  assert.equal(await page.isVisible("#accessHelp"), true);
+  await open({ accessIssue: "" });
+  await page.click("#gear");
+  assert.equal(await page.isVisible("#accessHelp"), false);
+  assert.match(await page.innerText("#accessStatus"), /autorisé/);
+  assert.deepEqual(await messages(), []);
   assert.deepEqual(errors, []);
 });

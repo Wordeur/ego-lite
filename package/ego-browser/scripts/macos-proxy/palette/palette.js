@@ -243,6 +243,15 @@ function showOptions(open) {
   $("#gear").setAttribute("aria-expanded", String(open));
 }
 
+function showAccess(issue) {
+  $("#accessHelp").hidden = !issue;
+  $("#accessStatus").textContent = !issue
+    ? "Changement de Space autorisé par macOS"
+    : issue === "event-access-required"
+      ? "macOS bloque l’envoi des clics et des raccourcis"
+      : "Accès non reconnu pour cette version d’Ego Palette";
+}
+
 function setMode(enabled, capture, supported) {
   $("main").classList.toggle("preview", enabled);
   $("aside").hidden = !enabled;
@@ -448,6 +457,7 @@ window.palette = {
     $("#visualOption").hidden = !canCapture;
     $("#visual").checked = canCapture && Boolean(state.visual);
     showError(state.error || "");
+    showAccess(state.accessIssue);
     showOptions(false);
     setMode(Boolean(state.preview), state.capture, canCapture);
     changeScope(false);
@@ -461,6 +471,12 @@ window.palette = {
     if (tab && tab === matches[selected]) showPreview();
   },
   error: showError,
+  accessBlocked(issue) {
+    busy = false;
+    showAccess(issue);
+    showOptions(true);
+    resize();
+  },
   visualDenied() {
     $("#visual").checked = false;
     showError(
@@ -486,6 +502,8 @@ window.palette = {
   },
 };
 
+$("#openAccessibility").onclick = () => post("openAccessibility");
+$("#showPalette").onclick = () => post("showPalette");
 $("#gear").onclick = () => {
   showOptions(options.hidden);
   if (options.hidden) query.focus();

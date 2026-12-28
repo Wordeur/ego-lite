@@ -252,7 +252,8 @@ static NSArray *cacheKey(NSDictionary *tab) {
     [_panel makeFirstResponder:_web];
     NSDictionary *state = @{@"tabs":rows, @"preview":@(preview), @"capture":@(capture),
         @"visual":@([settings() boolForKey:visionPref]), @"canCapture":@(available), @"trackable":@(_browser.trackable),
-        @"canListSpaces":@(_browser.canListSpaces), @"error":_browser.failure ?: @""};
+        @"canListSpaces":@(_browser.canListSpaces), @"error":_browser.failure ?: @"",
+        @"accessIssue":SpaceAccessIssue() ?: @""};
     [self send:@"window.palette.open(state)" arguments:@{@"state":state}];
     if (capture) [self rememberFrontTab];
 }
@@ -374,11 +375,13 @@ static void switchStatus(NSString *status) {
     NSMutableSet *oldTabIDs = [NSMutableSet set];
     for (NSDictionary *tab in previous)
         if ([tab[@"group"] integerValue] == 0) [oldTabIDs addObject:tab[@"tab"]];
-    [self dismiss];
-    if (!SpaceAccessGranted()) {
-        switchStatus(@"accessibility-required");
+    NSString *issue = SpaceAccessIssue();
+    if (issue) {
+        switchStatus(issue);
+        [self send:@"window.palette.accessBlocked(issue)" arguments:@{@"issue":issue}];
         return;
     }
+    [self dismiss];
     NSUInteger token = ++_switchID;
     _switching = YES;
     switchStatus(@"opening-overview");
@@ -450,6 +453,12 @@ static void switchStatus(NSString *status) {
         [self cancelInventory];
     } else if ([action isEqual:@"cancel"]) {
         [self dismiss];
+    } else if ([action isEqual:@"openAccessibility"]) {
+        NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+        if (![NSWorkspace.sharedWorkspace openURL:url])
+            [self fail:@"Ouvre Réglages Système → Confidentialité et sécurité → Accessibilité."];
+    } else if ([action isEqual:@"showPalette"]) {
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[NSBundle.mainBundle.bundleURL]];
     } else if ([action isEqual:@"visual"]) {
         BOOL enabled = [body[@"enabled"] boolValue];
         if (enabled && !CGPreflightScreenCaptureAccess()) {

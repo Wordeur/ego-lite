@@ -97,6 +97,9 @@ header:focus-within { border-color: var(--accent) }
 label { display: flex; align-items: center; gap: 5px; cursor: pointer }
 #options input { accent-color: var(--accent); margin: 0 }
 #options small { display: block; margin-top: 3px; color: var(--muted) }
+#permissions { width: 100%; padding-top: 9px; border-top: 1px solid var(--rule) }
+#accessHelp button { color: var(--accent); margin: 7px 14px 0 0; font-size: 12px }
+#accessHelp button:hover { text-decoration: underline }
 #content { display: flex }
 #column { flex: 1; min-width: 0 }
 .label {

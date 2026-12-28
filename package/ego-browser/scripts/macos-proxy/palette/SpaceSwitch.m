@@ -3,9 +3,12 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 
-BOOL SpaceAccessGranted(void) {
-    NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt:@YES};
-    return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+NSString *SpaceAccessIssue(void) {
+    // System Settings may still list a different, previously installed build.
+    // Always check this process, without prompting or caching a grant.
+    if (!AXIsProcessTrusted()) return @"accessibility-required";
+    if (!CGPreflightPostEventAccess()) return @"event-access-required";
+    return nil;
 }
 
 static id attribute(AXUIElementRef element, CFStringRef key) {

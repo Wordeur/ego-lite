@@ -109,10 +109,32 @@ Recherche par nom de Space, titre ou adresse si elle est disponible.
 
 ### Changer de Space sur Mac (expérimental)
 
-Lors du premier clic sur un résultat d’un autre Space, autorise **Ego Palette**
-dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis
-réessaie. Le raccourci **⌥S** doit ouvrir la vue d’ensemble dans ego-lite.
+Le raccourci **⌥S** doit ouvrir la vue d’ensemble dans ego-lite.
 La palette l’envoie uniquement à l’instance dédiée au premier plan.
+
+Depuis la version 1.8, **⌘T → Options** indique si macOS autorise le
+processus actif à utiliser l’accessibilité et à envoyer des clics et des
+raccourcis. Le contrôle est silencieux. En cas de refus, la palette garde
+ta recherche et affiche les actions disponibles. Un clic sur un onglet
+ne redemande pas l’autorisation.
+
+1. Clique sur **Ouvrir Accessibilité** dans les options, ou ouvre Réglages
+   Système → Confidentialité et sécurité → Accessibilité.
+2. Active **Ego Palette**. Si elle est déjà cochée mais que l’accès reste
+   refusé, retire uniquement son ancienne entrée avec le bouton **−**.
+   Clique sur **+**, puis sur **⌘⇧G** et saisis
+   `~/.local/share/ego-proxy/Ego Palette.app`. Ajoute et active cette copie.
+   Le bouton **Afficher l’app dans le Finder** montre la copie en cours.
+3. Rouvre **⌘T → Options** pour vérifier le résultat. Au besoin, relance
+   uniquement la palette avec `~/.local/bin/ego-proxy palette off` puis
+   `~/.local/bin/ego-proxy palette on`.
+
+Par défaut, le module est signé localement sans certificat. Après une
+modification du code, macOS peut ne plus reconnaître l’autorisation de
+l’ancienne version. L’installateur conserve le module si le contenu signé
+est identique. Si tu utilises déjà un certificat de signature de code,
+tu peux définir `EGO_PALETTE_SIGN_IDENTITY` avec son nom ou son empreinte
+avant chaque installation pour signer avec la même identité.
 
 Si macOS expose au moins deux cartes identifiables, la palette tente de
 sélectionner celle qui porte le nom exact du Space.
@@ -153,7 +175,8 @@ résultat local sans enregistrer le nom des Spaces, les titres ou les URL.
 | Résultat | Signification |
 | --- | --- |
 | `automatic` ou `assisted` | L’onglet actif a été vérifié après le choix automatique ou manuel de la carte |
-| `accessibility-required` | Autorise Ego Palette dans Accessibilité puis réessaie |
+| `accessibility-required` | macOS ne reconnaît pas l’accès de la copie en cours. Vérifie **⌘T → Options** |
+| `event-access-required` | L’accès est reconnu, mais macOS bloque l’envoi de clics ou de raccourcis. Relance la palette et vérifie l’entrée Accessibilité |
 | `choose-space` | Choisis la carte ou active la reconnaissance visuelle pour la prochaine tentative |
 | `manual-name` | Le nom est absent ou dupliqué. Renomme le Space dans ego-lite |
 | `vision-permission` | Autorise l’enregistrement de l’écran pour Ego Palette |

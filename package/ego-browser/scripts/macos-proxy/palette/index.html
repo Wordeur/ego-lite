@@ -31,6 +31,14 @@
         <label><input id="visual" type="checkbox"> Repérer les Spaces à l’écran</label>
         <small>Si la vue des Spaces reste ouverte, active cette option. La palette lit les noms sur deux captures de la fenêtre ego-proxy et clique sur la vignette correspondante. Traitement local, sans sauvegarde.</small>
       </div>
+      <div id="permissions">
+        <span id="accessStatus" role="status"></span>
+        <div id="accessHelp" hidden>
+          <small>Autorise Ego Palette dans Accessibilité. Si elle est déjà cochée, retire son ancienne entrée avec le bouton − puis ajoute l’application indiquée dans le Finder. Rouvre ⌘T pour vérifier.</small>
+          <button id="openAccessibility">Ouvrir Accessibilité</button>
+          <button id="showPalette">Afficher l’app dans le Finder</button>
+        </div>
+      </div>
     </section>
     <p id="error" role="alert" hidden></p>
     <div id="content">
